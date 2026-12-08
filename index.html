@@ -556,6 +556,9 @@ legend + * { clear: both; }
   position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   color: var(--soluk); font-weight: 600; pointer-events: none;
 }
+.blok-secim { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
+.blok-grup-ad { font-size: .84rem; font-weight: 700; color: var(--soluk); margin-bottom: 6px; }
+.blok-secim .secim-grup { gap: 6px; }
 .satir-etiket { font-size: .9rem; font-weight: 600; }
 .liste-bilgi { font-size: .86rem; color: var(--soluk); margin: 4px 2px 10px; }
 
@@ -913,10 +916,19 @@ legend + * { clear: both; }
               <label for="f_islemTipi">İşlem tipi *</label>
               <select id="f_islemTipi" required></select>
             </div>
-            <div class="alan">
-              <label for="f_islemAdi">İşlem adı *</label>
+            <div class="alan" id="alan_islemAdi">
+              <label for="f_islemAdi" id="islemAdiEtiket">İşlem adı *</label>
+              <!-- IV PCA ve "Diğer" tipte serbest yazım -->
               <input id="f_islemAdi" list="liste_islemAdi" required autocomplete="off">
               <datalist id="liste_islemAdi"></datalist>
+              <!-- Epidural: tür listeden seçilir -->
+              <select id="f_epiduralTuru" class="gizli"></select>
+            </div>
+            <!-- Sinir bloğu ve perinöral kateter: gruplu, çoklu seçim -->
+            <div class="alan genis gizli" id="alan_blokSecim">
+              <label>Yapılan blok(lar) * <span class="ipucu">(birden fazla seçilebilir)</span></label>
+              <div id="blokSecim" class="blok-secim"></div>
+              <input id="f_blokDiger" class="gizli" placeholder="Listede olmayan blok (yazın)" autocomplete="off">
             </div>
             <div class="alan" id="alan_taraf">
               <label for="f_taraf">Taraf *</label>
@@ -939,11 +951,10 @@ legend + * { clear: both; }
               <input id="f_planlananGun" type="number" min="0" max="60" step="1" placeholder="örn. 3">
             </div>
             <div class="alan gizli" id="alan_pca">
-              <label for="f_pca">PCA (PCEA) takıldı mı?</label>
+              <label for="f_pca">PCA (PCEA) takıldı mı? *</label>
               <select id="f_pca">
-                <option value="">—</option>
-                <option>Evet</option>
                 <option>Hayır</option>
+                <option>Evet</option>
               </select>
             </div>
             <div class="alan gizli" id="alan_pcaCihaz">
@@ -1365,9 +1376,22 @@ function oturumuBitir(mesaj) {
   }
 }
 
+/** Sunucu eski sürümdeyse kullanılacak yedek listeler (sunucu her zaman önceliklidir). */
+var YEDEK_LISTELER = {
+  epiduralAdlari: ['Torakal epidural', 'Lomber epidural', 'Kaudal epidural', 'Ağrısız doğum'],
+  blokGruplari: [
+    { grup: 'Üst ekstremite', bloklar: ['Aksiller', 'İnfraklaviküler', 'Superior trunk', 'İnterskalen', 'Supraklaviküler', 'SPENG', 'Servikal pleksus', 'Klavipektoral'] },
+    { grup: 'Alt ekstremite', bloklar: ['Femoral', 'Popliteal', 'Anterior siyatik', 'Addüktör kanal', 'Suprainguinal fasya iliaka', 'PENG', 'Sakral pleksus', 'Lomber pleksus'] },
+    { grup: 'Gövde blokları', bloklar: ['EXORA', 'Serratus', 'RIB', 'PIFB', 'TAP', 'Rektus kılıf', 'RIPB', 'ESP', 'Paravertebral', 'QLB', 'PECS 1-2', 'İnterkostal'] }
+  ]
+};
+
 function uygulamayiBaslat(veri) {
   durum.kullanici = veri.kullanici;
   durum.listeler = veri.listeler || {};
+  Object.keys(YEDEK_LISTELER).forEach(function (ad) {
+    if (!durum.listeler[ad]) durum.listeler[ad] = YEDEK_LISTELER[ad];
+  });
   durum.ayarlar = veri.ayarlar || {};
 
   el('girisEkrani').classList.add('gizli');
@@ -1794,6 +1818,7 @@ function islemTipiDegisti() {
     adlar = adlar.concat(digeri.filter(function (a) { return adlar.indexOf(a) === -1; }));
   }
   datalistDoldur('liste_islemAdi', adlar);
+  islemAdiModunuKur(tip);
 
   var ivPca = tip === 'IV PCA';
   var takili = tip.toLowerCase().indexOf('kateter') !== -1 || ivPca;
@@ -1843,6 +1868,103 @@ function islemTipiDegisti() {
     }
   }
   pcaAlaniniGuncelle();
+}
+
+/* ---------- İşlem adı: epiduralde tür seçimi, blokta gruplu çoklu seçim ---------- */
+
+/** İşlem tipine göre işlem adının nasıl girileceği. */
+function islemAdiModu(tip) {
+  if (String(tip).toLowerCase().indexOf('epidural') !== -1) return 'epidural';
+  if (tip === 'Sinir bloğu (tek doz)' || tip === 'Perinöral kateter') return 'blok';
+  return 'serbest';
+}
+
+function islemAdiModunuKur(tip) {
+  var mod = islemAdiModu(tip);
+  el('f_islemAdi').classList.toggle('gizli', mod !== 'serbest');
+  el('f_islemAdi').required = mod === 'serbest';
+  el('f_epiduralTuru').classList.toggle('gizli', mod !== 'epidural');
+  el('f_epiduralTuru').required = mod === 'epidural';
+  el('alan_islemAdi').classList.toggle('gizli', mod === 'blok');
+  el('alan_blokSecim').classList.toggle('gizli', mod !== 'blok');
+  el('islemAdiEtiket').textContent = mod === 'epidural' ? 'Epidural türü *' : 'İşlem adı *';
+  if (mod === 'epidural' && !el('f_epiduralTuru').options.length) {
+    secenekleriDoldur('f_epiduralTuru', durum.listeler.epiduralAdlari, '— Seçiniz —');
+  }
+  if (mod === 'blok' && !el('blokSecim').children.length) blokSeciminiKur();
+}
+
+/** Blokları bölgelere göre işaretlenebilir çipler olarak kurar. */
+function blokSeciminiKur() {
+  var gruplar = durum.listeler.blokGruplari || [];
+  var sira = 0;
+  el('blokSecim').innerHTML = gruplar.map(function (g) {
+    return '<div><div class="blok-grup-ad">' + esc(g.grup) + '</div><div class="secim-grup">' +
+      g.bloklar.map(function (ad) {
+        sira++;
+        return '<label class="secim-cip"><input type="checkbox" value="' + esc(ad) + '" id="blok_' + sira + '">' + esc(ad) + '</label>';
+      }).join('') + '</div></div>';
+  }).join('') +
+  '<div><div class="secim-grup"><label class="secim-cip"><input type="checkbox" value="Diğer" id="blok_diger">Diğer</label></div></div>';
+  el('blokSecim').addEventListener('change', function () {
+    var diger = el('blok_diger').checked;
+    el('f_blokDiger').classList.toggle('gizli', !diger);
+    el('f_blokDiger').required = diger;
+  });
+}
+
+/** Seçili blokları "Femoral + Popliteal" biçiminde birleştirir. */
+function seciliBloklar() {
+  var parcalar = [];
+  el('blokSecim').querySelectorAll('input:checked').forEach(function (k) {
+    if (k.value === 'Diğer') {
+      var yazilan = el('f_blokDiger').value.trim().replace(/\s*\+\s*/g, ', ');
+      if (yazilan) parcalar.push(yazilan);
+    } else {
+      parcalar.push(k.value);
+    }
+  });
+  return parcalar.join(' + ');
+}
+
+/** Formdaki işlem adını, tipe göre doğru alandan okur. */
+function islemAdiOku() {
+  var mod = islemAdiModu(el('f_islemTipi').value);
+  if (mod === 'epidural') return el('f_epiduralTuru').value;
+  if (mod === 'blok') return seciliBloklar();
+  return el('f_islemAdi').value;
+}
+
+/** Düzenlenen kaydın işlem adını ilgili alana yerleştirir. */
+function islemAdiDoldur(islemAdi) {
+  var mod = islemAdiModu(el('f_islemTipi').value);
+  if (mod === 'epidural') { secimiKoru('f_epiduralTuru', islemAdi, true); return; }
+  if (mod !== 'blok') { el('f_islemAdi').value = islemAdi || ''; return; }
+  var kutular = el('blokSecim').querySelectorAll('input[type="checkbox"]');
+  kutular.forEach(function (k) { k.checked = false; });
+  var bilinmeyen = [];
+  String(islemAdi || '').split(' + ').forEach(function (parca) {
+    var ad = parca.trim();
+    if (!ad) return;
+    var bulundu = false;
+    kutular.forEach(function (k) {
+      if (k.value !== 'Diğer' && k.value.toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr')) { k.checked = true; bulundu = true; }
+    });
+    if (!bulundu) bilinmeyen.push(ad);
+  });
+  el('blok_diger').checked = bilinmeyen.length > 0;
+  el('f_blokDiger').value = bilinmeyen.join(', ');
+  el('f_blokDiger').classList.toggle('gizli', !bilinmeyen.length);
+  el('f_blokDiger').required = bilinmeyen.length > 0;
+}
+
+/** Yeni kayıtta blok seçimlerini temizler. */
+function blokSecimiTemizle() {
+  if (!el('blokSecim').children.length) return;
+  el('blokSecim').querySelectorAll('input[type="checkbox"]').forEach(function (k) { k.checked = false; });
+  el('f_blokDiger').value = '';
+  el('f_blokDiger').classList.add('gizli');
+  el('f_blokDiger').required = false;
 }
 
 /** Taraf listesini kurar; yanal işlemlerde "Orta hat" seçeneği çıkarılır. */
@@ -1905,6 +2027,11 @@ function kayitFormunuHazirla(kayit) {
     el('f_dozVolum').value = sayiAyikla(kayit.dozVolum);
   }
   islemTipiDegisti();
+  if (kayit) islemAdiDoldur(kayit.islemAdi);
+  else { blokSecimiTemizle(); el('f_epiduralTuru').value = ''; }
+  // Epiduralde PCA sorusu zorunlu; varsayılan "Hayır".
+  if (!el('f_pca').value) el('f_pca').value = 'Hayır';
+  pcaAlaniniGuncelle();
   // Kılavuz listesi işlem tipine göre yeniden kurulduğu için kayıttaki değer sonradan yerleşir.
   if (kayit) secimiKoru('f_kilavuz', kayit.kilavuz);
   if (kayit && !el('alan_taraf').classList.contains('gizli')) secimiKoru('f_taraf', kayit.taraf);
@@ -1915,7 +2042,7 @@ function kayitGonder(olay) {
   var veri = {
     id: el('kayitId').value,
     islemTipi: el('f_islemTipi').value,
-    islemAdi: el('f_islemAdi').value,
+    islemAdi: islemAdiOku(),
     taraf: el('alan_taraf').classList.contains('gizli')
       ? (el('f_islemTipi').value.toLowerCase().indexOf('epidural') !== -1 ? 'Orta hat' : '')
       : el('f_taraf').value,
@@ -1941,6 +2068,10 @@ function kayitGonder(olay) {
     notlar: el('f_notlar').value
   };
 
+  if (!veri.islemAdi) {
+    bildir(islemAdiModu(veri.islemTipi) === 'blok' ? 'En az bir blok seçin.' : 'İşlem adını seçin.', 'hata');
+    return;
+  }
   el('kayitKaydetDugmesi').disabled = true;
   yazmaCagir('kayitKaydet', veri).then(function (sonuc) {
     el('kayitKaydetDugmesi').disabled = false;
