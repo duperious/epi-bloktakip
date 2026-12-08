@@ -297,6 +297,31 @@ main { max-width: 1080px; margin: 0 auto; padding: 16px 14px 60px; }
 .etiket-rozet.tehlike { background: var(--tehlike-soluk); color: var(--tehlike); border-color: transparent; }
 .etiket-rozet.ana { background: var(--ana-soluk); color: var(--ana); border-color: transparent; }
 
+/* ================= PCA cihaz ızgarası ================= */
+.pca-izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.pca-cihaz {
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yuvarlak);
+  padding: 10px 12px;
+  box-shadow: var(--golge);
+  min-height: 74px;
+}
+.pca-cihaz .pca-no { font-weight: 700; font-size: .95rem; display: flex; align-items: center; gap: 6px; }
+.pca-cihaz .pca-durum { font-size: .8rem; color: var(--soluk); margin-top: 3px; line-height: 1.35; }
+.pca-cihaz.bos .pca-no { color: var(--soluk); }
+.pca-cihaz.dolu { border-left: 3px solid var(--ana); cursor: pointer; }
+.pca-cihaz.dolu:hover { border-color: var(--ana); }
+.pca-cihaz.dolu .pca-servis { color: var(--metin); font-weight: 600; }
+.pca-cihaz.kritik { border-left-color: var(--tehlike); }
+.pca-nokta { width: 8px; height: 8px; border-radius: 50%; background: var(--cizgi); display: inline-block; }
+.pca-cihaz.dolu .pca-nokta { background: var(--ana); }
+.pca-cihaz.kritik .pca-nokta { background: var(--tehlike); }
+
 .bos-durum {
   padding: 26px 14px;
   text-align: center;
@@ -608,6 +633,14 @@ legend {
 
       <div class="bolum">
         <div class="bolum-baslik">
+          <h2>PCA cihazları</h2>
+          <span class="rozet" id="pcaBosSayaci">—</span>
+        </div>
+        <div id="pcaCihazIzgara" class="pca-izgara"></div>
+      </div>
+
+      <div class="bolum">
+        <div class="bolum-baslik">
           <h2>Takılı kateter ve PCA'lar</h2>
           <span class="rozet" id="aktifSayaci">0</span>
         </div>
@@ -674,6 +707,10 @@ legend {
                 <option>Hayır</option>
               </select>
             </div>
+            <div class="alan gizli" id="alan_pcaCihaz">
+              <label for="f_pcaCihaz">PCA cihaz no</label>
+              <select id="f_pcaCihaz"></select>
+            </div>
             <div class="alan">
               <label for="f_uygulamaZamani">Uygulama tarihi ve saati *</label>
               <input id="f_uygulamaZamani" type="datetime-local" required>
@@ -730,7 +767,8 @@ legend {
             </div>
             <div class="alan">
               <label for="f_servis">Servis / yoğun bakım</label>
-              <input id="f_servis" autocomplete="off">
+              <input id="f_servis" list="liste_servis" autocomplete="off" placeholder="Listeden seçin veya yazın">
+              <datalist id="liste_servis"></datalist>
             </div>
             <div class="alan dar">
               <label for="f_oda">Oda / yatak</label>
@@ -806,6 +844,10 @@ legend {
           <div class="alan">
             <label for="a_vasUyariEsigi">VAS uyarı eşiği</label>
             <input id="a_vasUyariEsigi" type="number" min="1" max="10">
+          </div>
+          <div class="alan">
+            <label for="a_pcaCihazSayisi">PCA cihaz sayısı</label>
+            <input id="a_pcaCihazSayisi" type="number" min="1" max="30">
           </div>
           <div class="alan">
             <label for="a_hastaAdiZorunlu">Hasta adı zorunlu mu?</label>
@@ -1091,6 +1133,7 @@ function olaylariBagla() {
   el('kayitFormu').addEventListener('submit', kayitGonder);
   el('formTemizle').addEventListener('click', function () { kayitFormunuHazirla(null); });
   el('f_islemTipi').addEventListener('change', islemTipiDegisti);
+  el('f_pca').addEventListener('change', pcaAlaniniGuncelle);
 
   ['filtreArama', 'filtreDurum', 'filtreTip', 'filtreBaslangic', 'filtreBitis'].forEach(function (kimlik) {
     var eleman = el(kimlik);
@@ -1196,6 +1239,7 @@ function panelYukle() {
       'Bugün henüz işlem kaydedilmedi.');
 
     haftalikCiz(veri.haftalik);
+    pcaCihazlariCiz(veri.pcaCihazlari || []);
   }).catch(hataGoster);
 }
 
@@ -1225,6 +1269,48 @@ function ozetKartlariCiz(ozet) {
   });
 }
 
+/** Panelde PCA cihazlarinin boş / dolu durumunu gösterir. */
+function pcaCihazlariCiz(cihazlar) {
+  durum.pcaCihazlari = cihazlar;
+  var bos = cihazlar.filter(function (c) { return !c.kayit; }).length;
+  el('pcaBosSayaci').textContent = bos + ' / ' + cihazlar.length + ' boş';
+  el('pcaCihazIzgara').innerHTML = cihazlar.map(function (c) {
+    if (!c.kayit) {
+      return '<div class="pca-cihaz bos"><div class="pca-no"><span class="pca-nokta"></span>PCA ' + esc(c.no) + '</div>' +
+        '<div class="pca-durum">Boş</div></div>';
+    }
+    var k = c.kayit;
+    var kimlik = [k.protokolNo ? 'No: ' + k.protokolNo : '', k.hastaAdi].filter(Boolean).join(' · ');
+    return '<div class="pca-cihaz dolu' + (k.agriUyarisi ? ' kritik' : '') + '" data-id="' + esc(k.id) + '">' +
+      '<div class="pca-no"><span class="pca-nokta"></span>PCA ' + esc(c.no) + '</div>' +
+      '<div class="pca-durum"><span class="pca-servis">' + esc(k.servis || 'Servis yok') + '</span><br>' +
+      esc(kimlik) + (kimlik ? ' · ' : '') + esc(sureBicimle(k.sureSaat)) + '</div></div>';
+  }).join('');
+  el('pcaCihazIzgara').querySelectorAll('.pca-cihaz.dolu').forEach(function (kart) {
+    kart.addEventListener('click', function () { detayAc(kart.dataset.id); });
+  });
+  pcaCihazSecenekleriniDoldur();
+}
+
+/** Form'daki PCA cihaz listesini doldurur; dolu cihazları işaretler. */
+function pcaCihazSecenekleriniDoldur() {
+  var secim = el('f_pcaCihaz');
+  if (!secim) return;
+  var onceki = secim.value;
+  var kendiId = el('kayitId').value;
+  var sayi = Number(durum.ayarlar.pcaCihazSayisi || durum.listeler.pcaCihazSayisi || 7);
+  var doluluk = {};
+  (durum.pcaCihazlari || []).forEach(function (c) { if (c.kayit) doluluk[c.no] = c.kayit; });
+  var html = '<option value="">—</option>';
+  for (var no = 1; no <= sayi; no++) {
+    var k = doluluk[no];
+    var etiket = 'PCA ' + no + (k && k.id !== kendiId ? ' — dolu (' + (k.servis || 'servis yok') + ')' : '');
+    html += '<option value="' + no + '">' + esc(etiket) + '</option>';
+  }
+  secim.innerHTML = html;
+  secim.value = onceki;
+}
+
 function haftalikCiz(haftalik) {
   var enBuyuk = Math.max.apply(null, haftalik.map(function (g) { return g.sayi; }).concat([1]));
   el('haftalikGrafik').innerHTML = haftalik.map(function (g) {
@@ -1250,7 +1336,7 @@ function kayitOgesiHtml(kayit) {
   if (kayit.aktifMi) rozetler += '<span class="etiket-rozet iyi">Takılı</span>';
   else if (kayit.kateterMi) rozetler += '<span class="etiket-rozet">Çekildi</span>';
   else rozetler += '<span class="etiket-rozet ana">Tek doz</span>';
-  if (kayit.pcaMi) rozetler += '<span class="etiket-rozet ana">PCA</span>';
+  if (kayit.pcaMi) rozetler += '<span class="etiket-rozet ana">PCA' + (kayit.pcaCihaz ? ' ' + esc(kayit.pcaCihaz) : '') + '</span>';
   if (kayit.taraf) rozetler += '<span class="etiket-rozet">' + esc(kayit.taraf) + '</span>';
   if (kayit.sureUyarisi) rozetler += '<span class="etiket-rozet uyari">Süre uzun</span>';
   if (kayit.agriUyarisi) rozetler += '<span class="etiket-rozet tehlike">VAS yüksek</span>';
@@ -1328,6 +1414,8 @@ function formListeleriniDoldur() {
   secenekleriDoldur('filtreTip', durum.listeler.islemTipleri, 'Tüm işlem tipleri');
   datalistDoldur('liste_ilac', durum.listeler.ilaclar);
   datalistDoldur('liste_uygulayan', durum.listeler.uygulayanlar);
+  datalistDoldur('liste_servis', durum.listeler.servisler);
+  pcaCihazSecenekleriniDoldur();
 }
 
 function islemTipiDegisti() {
@@ -1351,7 +1439,17 @@ function islemTipiDegisti() {
     else if (kimlik !== 'alan_derinlik') el(kimlik).classList.remove('gizli');
   });
   // "PCA takildi mi?" sorusu yalnizca epidural kateterde sorulur.
-  el('alan_pca').classList.toggle('gizli', tip.toLowerCase().indexOf('epidural') === -1);
+  var epidural = tip.toLowerCase().indexOf('epidural') !== -1;
+  el('alan_pca').classList.toggle('gizli', !epidural);
+  pcaAlaniniGuncelle();
+}
+
+/** PCA cihaz no alanı: IV PCA'da veya PCA'lı epiduralde görünür. */
+function pcaAlaniniGuncelle() {
+  var tip = el('f_islemTipi').value;
+  var goster = tip === 'IV PCA' ||
+    (tip.toLowerCase().indexOf('epidural') !== -1 && el('f_pca').value === 'Evet');
+  el('alan_pcaCihaz').classList.toggle('gizli', !goster);
 }
 
 function kayitFormunuHazirla(kayit) {
@@ -1361,9 +1459,10 @@ function kayitFormunuHazirla(kayit) {
   el('kayitKaydetDugmesi').textContent = kayit ? 'Değişiklikleri kaydet' : 'Kaydet';
 
   var alanlar = ['islemTipi', 'islemAdi', 'taraf', 'seviye', 'kilavuz', 'kateterDerinlik',
-    'planlananGun', 'pca', 'uygulamaZamani', 'uygulayan', 'ilac', 'dozVolum', 'infuzyon',
+    'planlananGun', 'pca', 'pcaCihaz', 'uygulamaZamani', 'uygulayan', 'ilac', 'dozVolum', 'infuzyon',
     'protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'servis', 'oda', 'tani', 'notlar'];
 
+  pcaCihazSecenekleriniDoldur();
   alanlar.forEach(function (ad) {
     var eleman = el('f_' + ad);
     if (eleman) eleman.value = kayit ? (kayit[ad] || '') : '';
@@ -1388,6 +1487,7 @@ function kayitGonder(olay) {
     kateterDerinlik: el('f_kateterDerinlik').value,
     planlananGun: el('f_planlananGun').value,
     pca: el('f_pca').value,
+    pcaCihaz: el('alan_pcaCihaz').classList.contains('gizli') ? '' : el('f_pcaCihaz').value,
     uygulamaZamani: el('f_uygulamaZamani').value,
     uygulayan: el('f_uygulayan').value,
     ilac: el('f_ilac').value,
@@ -1475,6 +1575,7 @@ function detayCiz(kayit, takipler) {
     bilgiOge('İnfüzyon', kayit.infuzyon) +
     (kayit.islemTipi === 'IV PCA' || String(kayit.islemTipi).toLowerCase().indexOf('epidural') !== -1
       ? bilgiOge('PCA', kayit.pca || 'Belirtilmemiş') : '') +
+    (kayit.pcaCihaz ? bilgiOge('PCA cihazı', 'PCA ' + kayit.pcaCihaz) : '') +
     bilgiOge('Notlar', kayit.notlar) +
   '</div>';
 
@@ -1858,6 +1959,7 @@ function ayarGorunumunuYukle() {
   el('a_kateterUyariGun').value = durum.ayarlar.kateterUyariGun || 4;
   el('a_vasUyariEsigi').value = durum.ayarlar.vasUyariEsigi || 4;
   el('a_hastaAdiZorunlu').value = durum.ayarlar.hastaAdiZorunlu || 'hayir';
+  el('a_pcaCihazSayisi').value = durum.ayarlar.pcaCihazSayisi || 7;
   kullanicilariYukle();
 }
 
@@ -1866,7 +1968,8 @@ function ayarlariKaydet() {
     klinikAdi: el('a_klinikAdi').value,
     kateterUyariGun: el('a_kateterUyariGun').value,
     vasUyariEsigi: el('a_vasUyariEsigi').value,
-    hastaAdiZorunlu: el('a_hastaAdiZorunlu').value
+    hastaAdiZorunlu: el('a_hastaAdiZorunlu').value,
+    pcaCihazSayisi: el('a_pcaCihazSayisi').value
   }).then(function (sonuc) {
     durum.ayarlar = sonuc.ayarlar;
     el('klinikBasligi').textContent = durum.ayarlar.klinikAdi || '';
