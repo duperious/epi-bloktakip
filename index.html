@@ -1458,6 +1458,8 @@ function islemTipiDegisti() {
   // "PCA takildi mi?" sorusu yalnizca epidural kateterde sorulur.
   var epidural = tip.toLowerCase().indexOf('epidural') !== -1;
   el('alan_pca').classList.toggle('gizli', !epidural);
+  // Epidural her zaman orta hattan yapılır; taraf sorulmaz.
+  if (epidural) el('alan_taraf').classList.add('gizli');
   pcaAlaniniGuncelle();
 }
 
@@ -1498,7 +1500,9 @@ function kayitGonder(olay) {
     id: el('kayitId').value,
     islemTipi: el('f_islemTipi').value,
     islemAdi: el('f_islemAdi').value,
-    taraf: el('f_taraf').value,
+    taraf: el('alan_taraf').classList.contains('gizli')
+      ? (el('f_islemTipi').value.toLowerCase().indexOf('epidural') !== -1 ? 'Orta hat' : '')
+      : el('f_taraf').value,
     seviye: el('f_seviye').value,
     kilavuz: el('f_kilavuz').value,
     kateterDerinlik: el('f_kateterDerinlik').value,
