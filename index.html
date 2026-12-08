@@ -259,6 +259,9 @@ select option:disabled { color: var(--soluk); }
 .sekmeler::-webkit-scrollbar { display: none; }
 
 .sekme {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 13px 14px 11px;
   border: 0;
   border-bottom: 3px solid transparent;
@@ -272,6 +275,103 @@ select option:disabled { color: var(--soluk); }
 }
 .sekme:hover { color: var(--metin); }
 .sekme.etkin { color: var(--metin); border-bottom-color: var(--ana); }
+.sekme-ikon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ================= Takılı kateter / PCA kutuları ================= */
+.takili-izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+  padding: 10px;
+  background: var(--kart-alt);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yuvarlak);
+}
+.takili-izgara .bos-durum { grid-column: 1 / -1; padding: 14px; }
+.takili-kutu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 9px 10px 10px;
+  background: var(--kart);
+  border: 1px solid var(--iyi);
+  border-radius: 8px;
+  box-shadow: inset 0 -4px 0 var(--iyi);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.takili-kutu:hover { background: var(--kart-alt); }
+.takili-kutu:focus-visible { outline: 3px solid var(--ana); outline-offset: 2px; }
+.takili-kutu.uyarili { border-color: var(--uyari); box-shadow: inset 0 -4px 0 var(--uyari); }
+.takili-kutu.kritik { border-color: var(--tehlike); box-shadow: inset 0 -4px 0 var(--tehlike); }
+.takili-kutu > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-tur { font-weight: 700; font-size: .86rem; }
+.tk-pca {
+  margin-left: auto;
+  font-size: .7rem;
+  font-weight: 700;
+  color: var(--ana);
+  background: var(--ana-soluk);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.tk-ad { font-size: .76rem; color: var(--soluk); }
+.takili-kutu > .tk-gun {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  width: 100%;
+  font-size: .9rem;
+  font-weight: 700;
+  margin-top: 4px;
+  overflow: visible;
+}
+.tk-rakam { font-family: var(--rakam); font-size: 1.45rem; line-height: 1.1; }
+.takili-kutu > .tk-servis {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.25;
+}
+.takili-kutu.uyarili .tk-gun { color: var(--uyari); }
+.takili-kutu.kritik .tk-gun { color: var(--tehlike); }
+.tk-onay { font-family: var(--yazi); font-size: .8rem; color: var(--iyi); margin-left: 5px; }
+.tk-servis { font-size: .74rem; color: var(--soluk); }
+
+/* 3 günü geçen kateter uyarısı */
+.uyari-giris { margin: 0 0 12px; color: var(--soluk); line-height: 1.45; }
+.uzun-liste { display: flex; flex-direction: column; gap: 8px; }
+.uzun-satir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--uyari);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--uyari-soluk);
+}
+.uzun-bilgi { min-width: 0; flex: 1 1 200px; }
+.uzun-baslik { font-weight: 700; }
+.uzun-alt { font-size: .84rem; color: var(--soluk); margin-top: 2px; }
+.uzun-dugmeler { display: flex; gap: 6px; flex-wrap: wrap; }
 
 main { max-width: 1080px; margin: 0 auto; padding: 18px 16px 64px; }
 
@@ -814,28 +914,49 @@ legend + * { clear: both; }
   .form-kart { padding: 16px 14px; }
   .oge-sag { font-size: .78rem; }
 
+  /* Yüzen, yuvarlak alt menü: yalnızca ikonlar, seçili olanın arkasında hap. */
   .sekmeler {
     position: fixed;
     top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
     z-index: 35;
-    gap: 0;
-    padding: 0 0 env(safe-area-inset-bottom);
-    border-bottom: 0;
-    border-top: 1px solid var(--cizgi);
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid var(--cizgi);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--kart) 88%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 10px 30px rgba(20, 38, 43, .18);
+    overflow: visible;
   }
   .sekme {
     flex: 1 1 0;
-    padding: 12px 4px 13px;
-    font-size: .86rem;
-    border-bottom: 0;
-    border-top: 3px solid transparent;
-    text-align: center;
+    justify-content: center;
+    min-height: 50px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    color: var(--soluk);
+    transition: background-color .15s ease, color .15s ease;
   }
-  .sekme.etkin { border-top-color: var(--ana); border-bottom-color: transparent; }
-  .bildirim { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .sekme-ikon { width: 26px; height: 26px; stroke-width: 1.8; }
+  .sekme-yazi {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .sekme.etkin { background: var(--ana-soluk); color: var(--ana-koyu); border: 0; }
+  .sekme.etkin .sekme-ikon { stroke-width: 2.3; }
+  .sekme:focus-visible { outline: 3px solid var(--ana); outline-offset: -3px; }
+  main { padding-bottom: 116px; }
+  .bildirim { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .takili-izgara { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px; }
+  .takili-kutu { padding: 8px 8px 9px; min-height: 92px; }
   .form-alt .dugme { flex: 1 1 auto; }
 }
 </style>
@@ -892,11 +1013,11 @@ legend + * { clear: both; }
   </header>
 
   <nav class="sekmeler" id="sekmeler">
-    <button class="sekme etkin" data-gorunum="panel">Panel</button>
-    <button class="sekme" data-gorunum="yeni">Yeni kayıt</button>
-    <button class="sekme" data-gorunum="kayitlar">Kayıtlar</button>
-    <button class="sekme" data-gorunum="rapor">Rapor</button>
-    <button class="sekme yonetici gizli" data-gorunum="ayar">Ayarlar</button>
+    <button class="sekme etkin" data-gorunum="panel" aria-label="Panel" title="Panel"><svg class="sekme-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg><span class="sekme-yazi">Panel</span></button>
+    <button class="sekme" data-gorunum="yeni" aria-label="Yeni kayıt" title="Yeni kayıt"><svg class="sekme-ikon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg><span class="sekme-yazi">Yeni kayıt</span></button>
+    <button class="sekme" data-gorunum="kayitlar" aria-label="Kayıtlar" title="Kayıtlar"><svg class="sekme-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span class="sekme-yazi">Kayıtlar</span></button>
+    <button class="sekme" data-gorunum="rapor" aria-label="Rapor" title="Rapor"><svg class="sekme-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sekme-yazi">Rapor</span></button>
+    <button class="sekme yonetici gizli" data-gorunum="ayar" aria-label="Ayarlar" title="Ayarlar"><svg class="sekme-ikon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="sekme-yazi">Ayarlar</span></button>
   </nav>
 
   <main id="icerik">
@@ -918,7 +1039,7 @@ legend + * { clear: both; }
           <h2>Takılı kateter ve PCA'lar</h2>
           <span class="rozet" id="aktifSayaci">0</span>
         </div>
-        <div id="aktifKateterListesi" class="liste"></div>
+        <div id="aktifKateterListesi" class="takili-izgara"></div>
       </div>
 
       <div class="bolum">
@@ -983,10 +1104,10 @@ legend + * { clear: both; }
               <input id="f_planlananGun" type="number" min="0" max="60" step="1" placeholder="örn. 3">
             </div>
             <div class="alan gizli" id="alan_pca">
-              <label for="f_pca">PCA (PCEA) takıldı mı? *</label>
-              <select id="f_pca">
+              <label for="f_pca">Ek PCA takıldı mı? *</label>
+              <select id="f_pca" required>
                 <option>Hayır</option>
-                <option>Evet</option>
+                <option>IV PCA</option>
               </select>
             </div>
             <div class="alan gizli" id="alan_pcaCihaz">
@@ -1424,6 +1545,7 @@ var YEDEK_LISTELER = {
 
 function uygulamayiBaslat(veri) {
   durum.kullanici = veri.kullanici;
+  durum.uzunSureGosterildi = false;
   durum.listeler = veri.listeler || {};
   Object.keys(YEDEK_LISTELER).forEach(function (ad) {
     if (!durum.listeler[ad]) durum.listeler[ad] = YEDEK_LISTELER[ad];
@@ -1604,14 +1726,90 @@ function panelCiz(veri) {
     el('aktifSayaci').textContent = veri.aktifKateterler.length;
     el('bugunSayaci').textContent = veri.bugunkuler.length;
 
-    listeCiz('aktifKateterListesi', veri.aktifKateterler,
-      'Şu anda takılı kateter kaydı yok.');
+    takiliKutulariCiz(veri.aktifKateterler);
     listeCiz('bugunListesi', veri.bugunkuler,
       'Bugün henüz işlem kaydedilmedi.');
 
     haftalikCiz(veri.haftalik);
     pcaCihazlariCiz(veri.pcaCihazlari || []);
+    uzunSureUyarisiniGoster(veri.aktifKateterler);
   })();
+}
+
+var TUR_KISA = { 'Epidural kateter': 'Epidural', 'Perinöral kateter': 'Perinöral', 'IV PCA': 'IV PCA',
+  'Sinir bloğu (tek doz)': 'Blok', 'Diğer': 'Diğer' };
+function turKisa(kayit) { return TUR_KISA[kayit.islemTipi] || kayit.islemTipi || '—'; }
+
+/** Takılı kateter ve PCA'lar: PCA rafı gibi küçük kutular (tür, ad, gün, servis). */
+function takiliKutulariCiz(liste) {
+  var hedef = el('aktifKateterListesi');
+  if (!liste || !liste.length) {
+    hedef.innerHTML = '<div class="bos-durum">Şu anda takılı kateter veya PCA yok.</div>';
+    return;
+  }
+  hedef.innerHTML = liste.map(function (k) {
+    var sinif = 'takili-kutu';
+    if (k.agriUyarisi) sinif += ' kritik';
+    else if (k.sureUyarisi || k.uzunSureUyarisi || k.takipUyarisi) sinif += ' uyarili';
+    var gun = Math.floor((Number(k.sureSaat) || 0) / 24) + 1;
+    var ivPca = k.islemTipi === 'IV PCA';
+    var pca = k.pcaMi && !ivPca ? '<span class="tk-pca">+PCA' + (k.pcaCihaz ? ' ' + esc(k.pcaCihaz) : '') + '</span>' : '';
+    var tur = ivPca && k.pcaCihaz ? 'IV PCA ' + k.pcaCihaz : turKisa(k);
+    var ad = ivPca ? '' : String(k.islemAdi || '').replace(/ epidural$/i, '');
+    var aciklama = [k.islemAdi, k.servis, sureBicimle(k.sureSaat), k.protokolNo ? 'No ' + k.protokolNo : '', k.hastaAdi,
+      k.uzunSureOnaylayan ? 'Uzun kalması onaylı (' + k.uzunSureOnaylayan + ')' : ''].filter(Boolean).join(', ');
+    return '<button type="button" class="' + sinif + '" data-id="' + esc(k.id) + '" title="' + esc(aciklama) + '" aria-label="' + esc(aciklama) + '">' +
+      '<span class="tk-tur">' + esc(tur) + '</span>' +
+      '<span class="tk-ad">' + esc(ad || '\u00a0') + '</span>' +
+      '<span class="tk-gun"><span class="tk-rakam">' + gun + '</span>. gün' +
+        (k.uzunSureOnaylayan ? '<span class="tk-onay" aria-hidden="true">✓</span>' : '') + pca + '</span>' +
+      '<span class="tk-servis">' + esc(k.servis || 'Servis yok') + '</span>' +
+    '</button>';
+  }).join('');
+  hedef.querySelectorAll('.takili-kutu').forEach(function (kutu) {
+    kutu.addEventListener('click', function () { detayAc(kutu.dataset.id); });
+  });
+}
+
+/**
+ * Sayfa açılışında 3 günü geçen ve kimsenin "farkındayız" demediği kateter / PCA varsa uyarır.
+ * Sayfa her açıldığında bir kez gösterilir; onaylanan kayıt bir daha çıkmaz.
+ */
+function uzunSureUyarisiniGoster(liste) {
+  if (durum.uzunSureGosterildi) return;
+  var uzunlar = (liste || []).filter(function (k) { return k.uzunSureUyarisi; });
+  durum.uzunSureGosterildi = true;
+  if (!uzunlar.length || !el('katman').classList.contains('gizli')) return;
+
+  var html = '<p class="uyari-giris">Aşağıdakiler 3 günden uzun süredir takılı. Çekilecekse kayda gidin. ' +
+    'Takılı kalması planlıysa <b>Farkındayız</b> deyin; o kayıt için bu uyarı bir daha çıkmaz.</p>' +
+    '<div class="uzun-liste">' + uzunlar.map(function (k) {
+      var tur = turKisa(k) + (k.pcaMi && k.islemTipi !== 'IV PCA' ? ' + PCA' : '') + (k.pcaCihaz ? ' ' + k.pcaCihaz : '');
+      return '<div class="uzun-satir" data-id="' + esc(k.id) + '">' +
+        '<div class="uzun-bilgi"><div class="uzun-baslik">' + esc(tur) + ' · ' + esc(k.islemAdi) + '</div>' +
+        '<div class="uzun-alt">' + esc([k.servis, sureBicimle(k.sureSaat) + ' takılı',
+          k.protokolNo ? 'No ' + k.protokolNo : '', k.hastaAdi].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div class="uzun-dugmeler"><button type="button" class="dugme sade minik" data-eylem="git">Kayda git</button>' +
+        '<button type="button" class="dugme birincil minik" data-eylem="onayla">Farkındayız, takılı kalsın</button></div>' +
+      '</div>';
+    }).join('') + '</div>' +
+    '<div class="form-alt"><button type="button" class="dugme sade" id="uzunKapat">Şimdilik kapat</button></div>';
+
+  katmaniAc(uzunlar.length + ' kateter / PCA 3 günü geçti', html);
+  el('uzunKapat').addEventListener('click', katmaniKapat);
+  el('katmanIcerik').querySelectorAll('.uzun-satir').forEach(function (satir) {
+    var id = satir.dataset.id;
+    satir.querySelector('[data-eylem="git"]').addEventListener('click', function () { detayAc(id); });
+    var onay = satir.querySelector('[data-eylem="onayla"]');
+    onay.addEventListener('click', function () {
+      onay.disabled = true;
+      yazmaCagir('uzunSureOnayla', { id: id }).then(function () {
+        satir.remove();
+        bildir('Not alındı: takılı kalması onaylandı.', 'basari');
+        if (!el('katmanIcerik').querySelector('.uzun-satir')) katmaniKapat();
+      }).catch(function (hata) { onay.disabled = false; hataGoster(hata); });
+    });
+  });
 }
 
 function ozetKartlariCiz(ozet) {
@@ -1715,9 +1913,11 @@ function kayitOgesiHtml(kayit) {
   }
 
   var rozetler = '';
+  var tekDozBlok = kayit.islemTipi === 'Sinir bloğu (tek doz)';
+  if (tekDozBlok) rozetler += '<span class="etiket-rozet ana">Blok</span>';
   if (kayit.aktifMi) rozetler += '<span class="etiket-rozet iyi">Takılı</span>';
-  else if (kayit.kateterMi) rozetler += '<span class="etiket-rozet">Çekildi</span>';
-  else rozetler += '<span class="etiket-rozet ana">Blok</span>';
+  else if (kayit.izlenirMi) rozetler += '<span class="etiket-rozet">' + (kayit.kateterMi ? 'Çekildi' : 'PCA bitti') + '</span>';
+  else if (!tekDozBlok) rozetler += '<span class="etiket-rozet ana">Blok</span>';
   if (kayit.pcaMi) rozetler += '<span class="etiket-rozet ana">PCA' + (kayit.pcaCihaz ? ' ' + esc(kayit.pcaCihaz) : '') + '</span>';
   if (kayit.taraf && !epiduralKaydi(kayit)) rozetler += '<span class="etiket-rozet">' + esc(kayit.taraf) + '</span>';
   if (kayit.sureUyarisi) rozetler += '<span class="etiket-rozet uyari">Süre uzun</span>';
@@ -1728,7 +1928,7 @@ function kayitOgesiHtml(kayit) {
   if (kayit.hastaAdi) kimlik += (kimlik ? ' · ' : '') + kayit.hastaAdi;
   var yer = [kayit.servis, kayit.oda].filter(Boolean).join(' / ');
 
-  var sag = kayit.kateterMi
+  var sag = kayit.izlenirMi
     ? '<div class="oge-sure">' + esc(sureBicimle(kayit.sureSaat)) + '</div>' +
       '<div>' + (kayit.aktifMi ? 'takılı' : zamanBicimle(kayit.cekilmeZamani, true) + ' çekildi') + '</div>'
     : '<div>' + esc(zamanBicimle(kayit.uygulamaZamani)) + '</div>';
@@ -1881,7 +2081,9 @@ function islemTipiDegisti() {
     el('f_kilavuz').dataset.liste = epidural ? 'epidural' : 'genel';
     if (kilavuzListesi.indexOf(oncekiKilavuz) !== -1) el('f_kilavuz').value = oncekiKilavuz;
   }
-  el('alan_pca').classList.toggle('gizli', !epidural);
+  // Ek PCA: IV PCA dışındaki her işleme eklenebilir; epiduralde PCEA da seçilebilir.
+  el('alan_pca').classList.toggle('gizli', ivPca);
+  pcaSecenekleriniKur(epidural);
   // Epidural her zaman orta hattan yapılır; taraf sorulmaz.
   if (epidural) el('alan_taraf').classList.add('gizli');
   // Blokta taraf ve uygulayan her blok için ayrı sorulur; genel alanlar gizlenir.
@@ -2144,11 +2346,23 @@ function sayiAyikla(metin) {
   return m ? m[0] : '';
 }
 
-/** PCA cihaz no alanı: IV PCA'da veya PCA'lı epiduralde görünür. */
+/** Ek PCA seçenekleri: her işlemde Hayır / IV PCA; epiduralde ayrıca PCEA. */
+function pcaSecenekleriniKur(epidural) {
+  var secim = el('f_pca');
+  var onceki = secim.value === 'Evet' ? (epidural ? 'PCEA' : 'IV PCA') : secim.value;
+  var secenekler = [['Hayır', 'Hayır'], ['IV PCA', 'IV PCA']];
+  if (epidural) secenekler.push(['PCEA', 'PCEA (epidural PCA)']);
+  secim.innerHTML = secenekler.map(function (s) {
+    return '<option value="' + s[0] + '">' + s[1] + '</option>';
+  }).join('');
+  secim.value = secenekler.some(function (s) { return s[0] === onceki; }) ? onceki : 'Hayır';
+}
+
+/** PCA cihaz no alanı: IV PCA kaydında veya ek PCA seçildiğinde görünür ve zorunludur. */
 function pcaAlaniniGuncelle() {
   var tip = el('f_islemTipi').value;
   var goster = tip === 'IV PCA' ||
-    (tip.toLowerCase().indexOf('epidural') !== -1 && el('f_pca').value === 'Evet');
+    (!el('alan_pca').classList.contains('gizli') && el('f_pca').value !== 'Hayır' && el('f_pca').value !== '');
   el('alan_pcaCihaz').classList.toggle('gizli', !goster);
   // Takılı PCA'da cihaz numarası zorunlu (çekilmiş eski kaydı düzenlerken değil).
   el('f_pcaCihaz').required = goster && !durum.duzenlenenCekilmis;
@@ -2166,6 +2380,8 @@ function kayitFormunuHazirla(kayit) {
     'protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'servis', 'oda', 'tani', 'notlar'];
 
   pcaCihazSecenekleriniDoldur();
+  // Ek PCA cevabı işlem tipine göre kurulan seçeneklere sonradan yerleşir.
+  el('f_pca').innerHTML = '<option>Hayır</option><option>IV PCA</option><option>PCEA</option><option>Evet</option>';
   alanlar.forEach(function (ad) {
     var eleman = el('f_' + ad);
     if (eleman) eleman.value = kayit ? (kayit[ad] || '') : '';
@@ -2187,7 +2403,7 @@ function kayitFormunuHazirla(kayit) {
   islemTipiDegisti();
   if (kayit) islemAdiDoldur(kayit);
   else { blokSecimiTemizle(); el('f_epiduralTuru').value = ''; }
-  // Epiduralde PCA sorusu zorunlu; varsayılan "Hayır".
+  // Ek PCA sorusu zorunlu; varsayılan "Hayır".
   if (!el('f_pca').value) el('f_pca').value = 'Hayır';
   pcaAlaniniGuncelle();
   // Kılavuz listesi işlem tipine göre yeniden kurulduğu için kayıttaki değer sonradan yerleşir.
@@ -2208,7 +2424,7 @@ function kayitGonder(olay) {
     kilavuz: el('f_kilavuz').value,
     kateterDerinlik: el('f_kateterDerinlik').value,
     planlananGun: el('f_planlananGun').value,
-    pca: el('f_pca').value,
+    pca: el('alan_pca').classList.contains('gizli') ? '' : el('f_pca').value,
     pcaCihaz: el('alan_pcaCihaz').classList.contains('gizli') ? '' : el('f_pcaCihaz').value,
     uygulamaZamani: el('f_uygulamaZamani').value,
     uygulayan: '',
@@ -2298,7 +2514,7 @@ function blokDetayMetni(metin) {
 }
 
 /** Kayit IV PCA ise "PCA", degilse "Kateter". */
-function cihazAdi(kayit) { return kayit.islemTipi === 'IV PCA' ? 'PCA' : 'Kateter'; }
+function cihazAdi(kayit) { return (kayit.islemTipi === 'IV PCA' || !kayit.kateterMi) ? 'PCA' : 'Kateter'; }
 
 function detayCiz(kayit, takipler) {
   var html = '';
@@ -2322,7 +2538,7 @@ function detayCiz(kayit, takipler) {
     bilgiOge('Uygulama', zamanBicimle(kayit.uygulamaZamani)) +
     bilgiOge('Uygulayan', kayit.uygulayan) +
     bilgiOge('Bloklar', blokDetayMetni(kayit.blokDetay)) +
-    (kayit.kateterMi ? bilgiOge('Süre', sureBicimle(kayit.sureSaat)) : '') +
+    (kayit.izlenirMi ? bilgiOge('Süre', sureBicimle(kayit.sureSaat)) : '') +
     (kayit.planlananGun ? bilgiOge('Planlanan', kayit.planlananGun + ' gün') : '') +
     bilgiOge('Protokol no', kayit.protokolNo) +
     bilgiOge('Hasta', kayit.hastaAdi) +
@@ -2333,8 +2549,8 @@ function detayCiz(kayit, takipler) {
     bilgiOge('Doz / volüm', kayit.dozVolum) +
     bilgiOge('İnfüzyon', kayit.infuzyon) +
     bilgiOge('Ek doz önerisi', kayit.ekDozOnerisi) +
-    (kayit.islemTipi === 'IV PCA' || String(kayit.islemTipi).toLowerCase().indexOf('epidural') !== -1
-      ? bilgiOge('PCA', kayit.pca || 'Belirtilmemiş') : '') +
+    (kayit.islemTipi !== 'IV PCA' && kayit.pca ? bilgiOge('Ek PCA', kayit.pca === 'Evet' ? 'Evet (PCEA)' : kayit.pca) : '') +
+    (kayit.uzunSureOnaylayan ? bilgiOge('Uzun kalması', 'Onaylandı: ' + kayit.uzunSureOnaylayan + ', ' + zamanBicimle(kayit.uzunSureOnayZamani)) : '') +
     (kayit.pcaCihaz ? bilgiOge('PCA cihazı', 'PCA ' + kayit.pcaCihaz) : '') +
     bilgiOge('Notlar', kayit.notlar) +
   '</div>';
@@ -2353,8 +2569,8 @@ function detayCiz(kayit, takipler) {
   html += '<div class="form-alt" style="justify-content:flex-start;border:0;padding:0 0 14px;flex-wrap:wrap">' +
     '<button class="dugme birincil" data-eylem="takipEkle">+ VAS / takip ekle</button>' +
     (kayit.aktifMi ? '<button class="dugme" data-eylem="kateterCek">' +
-      (kayit.islemTipi === 'IV PCA' ? 'PCA\'yı sonlandır' : 'Kateteri çek') + '</button>' : '') +
-    (kayit.kateterMi && kayit.cekilmeZamani && kayitSahibi ? '<button class="dugme sade" data-eylem="kateterGeriAl">Çekilmeyi geri al</button>' : '') +
+      (kayit.kateterMi && kayit.islemTipi !== 'IV PCA' ? 'Kateteri çek' : 'PCA\'yı sonlandır') + '</button>' : '') +
+    (kayit.izlenirMi && kayit.cekilmeZamani && kayitSahibi ? '<button class="dugme sade" data-eylem="kateterGeriAl">Çekilmeyi geri al</button>' : '') +
     (kayitSahibi ? '<button class="dugme sade" data-eylem="duzenle">Düzenle</button>' +
       '<button class="dugme tehlikeli" data-eylem="sil">Sil</button>' : '') +
   '</div>';
@@ -2631,7 +2847,7 @@ function seciliYanEtkiler() {
 /* ------------------------- kateter çekme ------------------------- */
 
 function kateterCekFormuAc(kayit) {
-  var pca = kayit.islemTipi === 'IV PCA';
+  var pca = kayit.islemTipi === 'IV PCA' || !kayit.kateterMi;
   var html = '<div class="bilgi-kutu">' + cihazAdi(kayit) + ' ' + esc(sureBicimle(kayit.sureSaat)) +
     ' süredir takılı (' + esc(zamanBicimle(kayit.uygulamaZamani)) + ').</div>' +
     '<form id="cekForm"><div class="izgara">' +
@@ -2723,7 +2939,9 @@ function raporCiz(rapor) {
   var kartlar = [
     { etiket: 'Toplam işlem', sayi: o.toplamIslem },
     { etiket: 'Kateter / PCA', sayi: o.kateterSayisi },
-    { etiket: 'PCA (IV + epidural)', sayi: sayiVeya(o.pcaSayisi) },
+    { etiket: 'PCA toplam', sayi: sayiVeya(o.pcaSayisi) },
+    { etiket: 'Tek başına IV PCA', sayi: sayiVeya(o.pcaTekBasina) },
+    { etiket: 'Bloğa / kateter ek PCA', sayi: sayiVeya(o.pcaEk) },
     { etiket: 'Halen takılı', sayi: o.halenAktif },
     { etiket: 'Ort. kateter süresi', sayi: sayiVeya(o.ortalamaKateterGun, ' gün') },
     { etiket: 'Komplikasyon', sayi: sayiVeya(o.komplikasyonOrani, '%') },
