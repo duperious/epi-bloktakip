@@ -144,6 +144,25 @@ textarea { resize: vertical; min-height: 0; }
 input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--ana); }
 ::placeholder { color: var(--soluk); opacity: .75; }
 
+/* Açılır listeler: tarayıcının kenara yapışık okunun yerine içeride kendi okumuz */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235b6c71' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 12px 8px;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2393a6aa' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+select:disabled { cursor: not-allowed; opacity: .6; }
+select option:disabled { color: var(--soluk); }
+
 .dugme {
   display: inline-flex;
   align-items: center;
@@ -971,7 +990,7 @@ legend + * { clear: both; }
               </select>
             </div>
             <div class="alan gizli" id="alan_pcaCihaz">
-              <label for="f_pcaCihaz">PCA cihaz no</label>
+              <label for="f_pcaCihaz">PCA cihaz no *</label>
               <select id="f_pcaCihaz"></select>
             </div>
             <div class="alan">
@@ -2131,10 +2150,13 @@ function pcaAlaniniGuncelle() {
   var goster = tip === 'IV PCA' ||
     (tip.toLowerCase().indexOf('epidural') !== -1 && el('f_pca').value === 'Evet');
   el('alan_pcaCihaz').classList.toggle('gizli', !goster);
+  // Takılı PCA'da cihaz numarası zorunlu (çekilmiş eski kaydı düzenlerken değil).
+  el('f_pcaCihaz').required = goster && !durum.duzenlenenCekilmis;
 }
 
 function kayitFormunuHazirla(kayit) {
   durum.formHazir = true;
+  durum.duzenlenenCekilmis = !!(kayit && kayit.cekilmeZamani);
   el('kayitId').value = kayit ? kayit.id : '';
   el('kayitFormBasligi').textContent = kayit ? 'Kaydı düzenle' : 'Yeni işlem kaydı';
   el('kayitKaydetDugmesi').textContent = kayit ? 'Değişiklikleri kaydet' : 'Kaydet';
