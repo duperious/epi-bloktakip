@@ -547,6 +547,15 @@ legend + * { clear: both; }
 }
 .hizli-cip:hover { background: var(--kart-alt); }
 .hizli-cip.etkin { background: var(--metin); border-color: var(--metin); color: var(--kart); }
+.ilac-satir { display: flex; gap: 6px; }
+.ilac-satir input { flex: 1; }
+.ilac-satir .dugme { min-height: 44px; font-family: var(--rakam); }
+.birimli { position: relative; }
+.birimli input { padding-right: 46px; }
+.birimli .birim {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--soluk); font-weight: 600; pointer-events: none;
+}
 .satir-etiket { font-size: .9rem; font-weight: 600; }
 .liste-bilgi { font-size: .86rem; color: var(--soluk); margin: 4px 2px 10px; }
 
@@ -936,18 +945,28 @@ legend + * { clear: both; }
         <fieldset>
           <legend>İlaç</legend>
           <div class="izgara">
-            <div class="alan">
+            <div class="alan genis">
               <label for="f_ilac">Lokal anestezik / adjuvan</label>
-              <input id="f_ilac" list="liste_ilac" autocomplete="off">
+              <div class="ilac-satir">
+                <input id="f_ilac" list="liste_ilac" autocomplete="off" placeholder="Yazın veya listeden seçin, örn. bupivakain %0,25">
+                <button type="button" class="dugme minik" id="ilac8210" title="%0,5 bupivakain 8 mL + %2 lidokain 2 mL + SF 10 mL">8/2/10</button>
+              </div>
               <datalist id="liste_ilac"></datalist>
             </div>
             <div class="alan">
-              <label for="f_dozVolum">Doz / volüm</label>
-              <input id="f_dozVolum" placeholder="örn. 20 mL" autocomplete="off">
+              <label for="f_dozVolum">Toplam volüm</label>
+              <div class="birimli">
+                <input id="f_dozVolum" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="20">
+                <span class="birim" aria-hidden="true">mL</span>
+              </div>
             </div>
-            <div class="alan genis">
+            <div class="alan genis kateter-alani" id="alan_infuzyon">
               <label for="f_infuzyon">İnfüzyon protokolü</label>
-              <input id="f_infuzyon" placeholder="örn. %0.125 levobupivakain 6 mL/sa + PCEA 4 mL / 20 dk" autocomplete="off">
+              <input id="f_infuzyon" placeholder="örn. %0,125 levobupivakain 6 mL/sa + PCEA 4 mL / 20 dk" autocomplete="off">
+            </div>
+            <div class="alan genis kateter-alani" id="alan_ekDoz">
+              <label for="f_ekDozOnerisi">Ek doz gerekirse ne yapılsın? <span class="ipucu">(öneriniz)</span></label>
+              <textarea id="f_ekDozOnerisi" rows="2" placeholder="örn. VAS ≥ 4 ise kateterden 5 mL %0,25 bupivakain, 30 dk sonra tekrar değerlendir"></textarea>
             </div>
           </div>
         </fieldset>
@@ -976,7 +995,7 @@ legend + * { clear: both; }
               </select>
             </div>
             <div class="alan">
-              <label for="f_servis">Servis / yoğun bakım</label>
+              <label for="f_servis">Servis / yoğun bakım <span id="servisZorunlu">*</span></label>
               <input id="f_servis" list="liste_servis" autocomplete="off" placeholder="Listeden seçin veya yazın">
               <datalist id="liste_servis"></datalist>
             </div>
@@ -1370,6 +1389,7 @@ function olaylariBagla() {
   el('formTemizle').addEventListener('click', function () { kayitFormunuHazirla(null); });
   el('f_islemTipi').addEventListener('change', islemTipiDegisti);
   el('f_pca').addEventListener('change', pcaAlaniniGuncelle);
+  el('ilac8210').addEventListener('click', ilac8210Uygula);
 
   ['filtreArama', 'filtreDurum', 'filtreTip', 'filtreBaslangic', 'filtreBitis'].forEach(function (kimlik) {
     var eleman = el(kimlik);
@@ -1726,7 +1746,52 @@ function islemTipiDegisti() {
   el('alan_pca').classList.toggle('gizli', !epidural);
   // Epidural her zaman orta hattan yapılır; taraf sorulmaz.
   if (epidural) el('alan_taraf').classList.add('gizli');
+
+  var tekDoz = tip === 'Sinir bloğu (tek doz)';
+  var perinoral = tip === 'Perinöral kateter';
+  // Blokta seviye / giriş aralığı sorulmaz.
+  if (tekDoz) el('alan_seviye').classList.add('gizli');
+  // Blok ve perinöral kateterde taraf yalnızca sağ / sol / bilateral.
+  tarafListesiniKur(tekDoz || perinoral);
+  // Takılı kalan her şeyde (kateter, PCA) servis zorunlu: kateter nerede bilinsin.
+  el('f_servis').required = takili;
+  el('servisZorunlu').classList.toggle('gizli', !takili);
+  // Yeni blok kaydında kliniğin en sık karışımı (8/2/10) hazır gelir.
+  var yeniKayit = !el('kayitId').value;
+  var varsayilanIlac = durum.listeler.varsayilanBlokIlaci || '';
+  if (yeniKayit && varsayilanIlac) {
+    if (tekDoz && !el('f_ilac').value) ilac8210Uygula();
+    else if (!tekDoz && el('f_ilac').value === varsayilanIlac && el('f_dozVolum').value === '20') {
+      el('f_ilac').value = '';
+      el('f_dozVolum').value = '';
+    }
+  }
   pcaAlaniniGuncelle();
+}
+
+/** Taraf listesini kurar; yanal işlemlerde "Orta hat" seçeneği çıkarılır. */
+function tarafListesiniKur(yanal) {
+  var secim = el('f_taraf');
+  var tur = yanal ? 'yanal' : 'genel';
+  if (secim.dataset.liste === tur) return;
+  var onceki = secim.value;
+  var liste = (durum.listeler.taraflar || []).filter(function (t) { return !yanal || t !== 'Orta hat'; });
+  secenekleriDoldur('f_taraf', liste, '—');
+  secim.dataset.liste = tur;
+  if (liste.indexOf(onceki) !== -1) secim.value = onceki;
+}
+
+/** 8/2/10 karışımını ve 20 mL toplam volümü yazar. */
+function ilac8210Uygula() {
+  if (!durum.listeler.varsayilanBlokIlaci) return;
+  el('f_ilac').value = durum.listeler.varsayilanBlokIlaci;
+  if (!el('f_dozVolum').value) el('f_dozVolum').value = '20';
+}
+
+/** "20 mL", "20cc", "12,5" gibi metinden sayıyı çıkarır. */
+function sayiAyikla(metin) {
+  var m = String(metin || '').replace(',', '.').match(/\d+(\.\d+)?/);
+  return m ? m[0] : '';
 }
 
 /** PCA cihaz no alanı: IV PCA'da veya PCA'lı epiduralde görünür. */
@@ -1744,7 +1809,7 @@ function kayitFormunuHazirla(kayit) {
   el('kayitKaydetDugmesi').textContent = kayit ? 'Değişiklikleri kaydet' : 'Kaydet';
 
   var alanlar = ['islemTipi', 'islemAdi', 'taraf', 'seviye', 'kilavuz', 'kateterDerinlik',
-    'planlananGun', 'pca', 'pcaCihaz', 'uygulamaZamani', 'uygulayan', 'ilac', 'dozVolum', 'infuzyon',
+    'planlananGun', 'pca', 'pcaCihaz', 'uygulamaZamani', 'uygulayan', 'ilac', 'dozVolum', 'infuzyon', 'ekDozOnerisi',
     'protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'servis', 'oda', 'tani', 'notlar'];
 
   pcaCihazSecenekleriniDoldur();
@@ -1761,10 +1826,12 @@ function kayitFormunuHazirla(kayit) {
   if (kayit) {
     secimiKoru('f_uygulayan', kayit.uygulayan);
     el('f_uygulamaZamani').value = zamanNormal(kayit.uygulamaZamani);
+    el('f_dozVolum').value = sayiAyikla(kayit.dozVolum);
   }
   islemTipiDegisti();
   // Kılavuz listesi işlem tipine göre yeniden kurulduğu için kayıttaki değer sonradan yerleşir.
   if (kayit) secimiKoru('f_kilavuz', kayit.kilavuz);
+  if (kayit && !el('alan_taraf').classList.contains('gizli')) secimiKoru('f_taraf', kayit.taraf);
 }
 
 function kayitGonder(olay) {
@@ -1776,7 +1843,7 @@ function kayitGonder(olay) {
     taraf: el('alan_taraf').classList.contains('gizli')
       ? (el('f_islemTipi').value.toLowerCase().indexOf('epidural') !== -1 ? 'Orta hat' : '')
       : el('f_taraf').value,
-    seviye: el('f_seviye').value,
+    seviye: el('alan_seviye').classList.contains('gizli') ? '' : el('f_seviye').value,
     kilavuz: el('f_kilavuz').value,
     kateterDerinlik: el('f_kateterDerinlik').value,
     planlananGun: el('f_planlananGun').value,
@@ -1785,8 +1852,9 @@ function kayitGonder(olay) {
     uygulamaZamani: el('f_uygulamaZamani').value,
     uygulayan: el('f_uygulayan').value,
     ilac: el('f_ilac').value,
-    dozVolum: el('f_dozVolum').value,
-    infuzyon: el('f_infuzyon').value,
+    dozVolum: el('f_dozVolum').value ? String(el('f_dozVolum').value).replace(',', '.') + ' mL' : '',
+    infuzyon: el('alan_infuzyon').classList.contains('gizli') ? '' : el('f_infuzyon').value,
+    ekDozOnerisi: el('alan_ekDoz').classList.contains('gizli') ? '' : el('f_ekDozOnerisi').value,
     protokolNo: el('f_protokolNo').value,
     hastaAdi: el('f_hastaAdi').value,
     yas: el('f_yas').value,
@@ -1879,6 +1947,7 @@ function detayCiz(kayit, takipler) {
     bilgiOge('İlaç', kayit.ilac) +
     bilgiOge('Doz / volüm', kayit.dozVolum) +
     bilgiOge('İnfüzyon', kayit.infuzyon) +
+    bilgiOge('Ek doz önerisi', kayit.ekDozOnerisi) +
     (kayit.islemTipi === 'IV PCA' || String(kayit.islemTipi).toLowerCase().indexOf('epidural') !== -1
       ? bilgiOge('PCA', kayit.pca || 'Belirtilmemiş') : '') +
     (kayit.pcaCihaz ? bilgiOge('PCA cihazı', 'PCA ' + kayit.pcaCihaz) : '') +
