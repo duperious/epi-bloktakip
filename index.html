@@ -322,6 +322,23 @@ main { max-width: 1080px; margin: 0 auto; padding: 16px 14px 60px; }
 .pca-cihaz.dolu .pca-nokta { background: var(--ana); }
 .pca-cihaz.kritik .pca-nokta { background: var(--tehlike); }
 
+/* ================= Çoklu seçim (yan etkiler) ================= */
+.secim-grup { display: flex; flex-wrap: wrap; gap: 6px; }
+.secim-cip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--cizgi);
+  border-radius: 20px;
+  background: var(--kart);
+  font-size: .86rem;
+  cursor: pointer;
+  user-select: none;
+}
+.secim-cip input { width: auto; margin: 0; }
+.secim-cip:has(input:checked) { background: var(--ana-soluk); border-color: var(--ana); color: var(--ana); font-weight: 600; }
+
 .bos-durum {
   padding: 26px 14px;
   text-align: center;
@@ -1744,7 +1761,9 @@ function takipFormuAc(kayit) {
     '<div class="alan"><label for="t_duyusalSeviye">Duyusal seviye</label>' +
       '<input id="t_duyusalSeviye" placeholder="örn. T6"></div>' +
     '<div class="alan"><label for="t_kateterYeri">Kateter giriş yeri</label><select id="t_kateterYeri"></select></div>' +
-    '<div class="alan genis"><label for="t_yanEtki">Yan etki</label><select id="t_yanEtki"></select></div>' +
+    '<div class="alan genis"><label>Yan etki <span class="ipucu">(birden fazla seçilebilir)</span></label>' +
+      '<div class="secim-grup" id="t_yanEtki"></div>' +
+      '<input id="t_yanEtkiDiger" class="gizli" style="margin-top:8px" placeholder="Diğer yan etki (yazın)"></div>' +
     '<div class="alan genis"><label for="t_kurtarmaAnaljezi">Kurtarma analjezisi</label>' +
       '<input id="t_kurtarmaAnaljezi" placeholder="örn. 1 g parasetamol IV"></div>' +
     '<div class="alan genis"><label for="t_not">Not</label><textarea id="t_not" rows="2"></textarea></div>' +
@@ -1756,7 +1775,7 @@ function takipFormuAc(kayit) {
 
   secenekleriDoldur('t_bromage', durum.listeler.bromage, '—');
   secenekleriDoldur('t_kateterYeri', durum.listeler.kateterYeri, '—');
-  secenekleriDoldur('t_yanEtki', durum.listeler.yanEtkiler, '—');
+  yanEtkiSecimleriniKur();
 
   el('takipVazgec').addEventListener('click', function () { detayAc(kayit.id); });
   el('takipFormu').addEventListener('submit', function (olay) {
@@ -1769,7 +1788,7 @@ function takipFormuAc(kayit) {
       bromage: el('t_bromage').value,
       duyusalSeviye: el('t_duyusalSeviye').value,
       kateterYeri: el('t_kateterYeri').value,
-      yanEtki: el('t_yanEtki').value,
+      yanEtki: seciliYanEtkiler(),
       kurtarmaAnaljezi: el('t_kurtarmaAnaljezi').value,
       not: el('t_not').value
     }).then(function () {
@@ -1779,6 +1798,40 @@ function takipFormuAc(kayit) {
     }).catch(hataGoster);
   });
   setTimeout(function () { el('t_vasIstirahat').focus(); }, 100);
+}
+
+/** Yan etkileri işaretlenebilir çipler olarak kurar. "Yok" diğerleriyle birlikte seçilemez. */
+function yanEtkiSecimleriniKur() {
+  var kutu = el('t_yanEtki');
+  kutu.innerHTML = (durum.listeler.yanEtkiler || []).map(function (ad, i) {
+    return '<label class="secim-cip"><input type="checkbox" value="' + esc(ad) + '" id="ye_' + i + '">' +
+      esc(ad) + '</label>';
+  }).join('');
+  kutu.addEventListener('change', function (olay) {
+    var secilen = olay.target;
+    if (!secilen || secilen.type !== 'checkbox') return;
+    var kutular = kutu.querySelectorAll('input[type="checkbox"]');
+    if (secilen.checked && secilen.value === 'Yok') {
+      kutular.forEach(function (k) { if (k !== secilen) k.checked = false; });
+    } else if (secilen.checked) {
+      kutular.forEach(function (k) { if (k.value === 'Yok') k.checked = false; });
+    }
+    var digerSecili = Array.prototype.some.call(kutular, function (k) { return k.value === 'Diğer' && k.checked; });
+    el('t_yanEtkiDiger').classList.toggle('gizli', !digerSecili);
+  });
+}
+
+/**
+ * Seçilen yan etkileri "Bulantı, Hipotansiyon" biçiminde birleştirir.
+ * Rapor virgülle ayırarak saydığı için serbest metindeki virgüller ';' yapılır.
+ */
+function seciliYanEtkiler() {
+  var secilenler = Array.prototype.map.call(
+    el('t_yanEtki').querySelectorAll('input:checked'), function (k) { return k.value; });
+  var diger = el('t_yanEtkiDiger').value.trim().replace(/,/g, ';');
+  return secilenler.map(function (ad) {
+    return (ad === 'Diğer' && diger) ? 'Diğer: ' + diger : ad;
+  }).join(', ');
 }
 
 /* ------------------------- kateter çekme ------------------------- */
