@@ -1647,11 +1647,14 @@ function pcaCihazSecenekleriniDoldur() {
   var html = '<option value="">—</option>';
   for (var no = 1; no <= sayi; no++) {
     var k = doluluk[no];
-    var etiket = 'PCA ' + no + (k && k.id !== kendiId ? ' — dolu (' + (k.servis || 'servis yok') + ')' : '');
-    html += '<option value="' + no + '">' + esc(etiket) + '</option>';
+    var baskasinda = k && k.id !== kendiId;
+    var etiket = 'PCA ' + no + (baskasinda ? ' — dolu (' + (k.servis || 'servis yok') + ')' : '');
+    // Başka hastada takılı cihaz seçilemez (sunucu da ayrıca reddeder).
+    html += '<option value="' + no + '"' + (baskasinda ? ' disabled' : '') + '>' + esc(etiket) + '</option>';
   }
   secim.innerHTML = html;
   secim.value = onceki;
+  if (secim.selectedOptions.length && secim.selectedOptions[0].disabled) secim.value = '';
 }
 
 function haftalikCiz(haftalik) {
