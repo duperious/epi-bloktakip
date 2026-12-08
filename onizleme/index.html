@@ -723,6 +723,25 @@ legend + * { clear: both; }
   .bildirim.hata, .bildirim.basari { color: #0e1b1f; }
 }
 
+.ilerleme {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  z-index: 95;
+  overflow: hidden;
+  background: transparent;
+}
+.ilerleme::before {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 35%;
+  background: var(--ana);
+  animation: ilerle 1.1s ease-in-out infinite;
+}
+@keyframes ilerle { from { left: -35%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .ilerleme::before { animation: none; left: 0; width: 100%; opacity: .6; } }
+
 .yukleniyor {
   position: fixed;
   inset: 0;
@@ -900,15 +919,15 @@ legend + * { clear: both; }
               <datalist id="liste_islemAdi"></datalist>
             </div>
             <div class="alan" id="alan_taraf">
-              <label for="f_taraf">Taraf</label>
+              <label for="f_taraf">Taraf *</label>
               <select id="f_taraf"></select>
             </div>
             <div class="alan" id="alan_seviye">
-              <label for="f_seviye">Seviye / giriş aralığı</label>
+              <label for="f_seviye">Seviye / giriş aralığı<span id="seviyeZorunlu"> *</span></label>
               <input id="f_seviye" placeholder="örn. T8-9, L3-4" autocomplete="off">
             </div>
             <div class="alan" id="alan_kilavuz">
-              <label for="f_kilavuz">Kılavuzluk yöntemi</label>
+              <label for="f_kilavuz">Kılavuzluk yöntemi *</label>
               <select id="f_kilavuz"></select>
             </div>
             <div class="alan kateter-alani" id="alan_derinlik">
@@ -946,17 +965,17 @@ legend + * { clear: both; }
           <legend>İlaç</legend>
           <div class="izgara">
             <div class="alan genis">
-              <label for="f_ilac">Lokal anestezik / adjuvan</label>
+              <label for="f_ilac">Lokal anestezik / adjuvan *</label>
               <div class="ilac-satir">
-                <input id="f_ilac" list="liste_ilac" autocomplete="off" placeholder="Yazın veya listeden seçin, örn. bupivakain %0,25">
+                <input id="f_ilac" list="liste_ilac" required autocomplete="off" placeholder="Yazın veya listeden seçin, örn. bupivakain %0,25">
                 <button type="button" class="dugme minik" id="ilac8210" title="%0,5 bupivakain 8 mL + %2 lidokain 2 mL + SF 10 mL">8/2/10</button>
               </div>
               <datalist id="liste_ilac"></datalist>
             </div>
             <div class="alan">
-              <label for="f_dozVolum">Toplam volüm</label>
+              <label for="f_dozVolum">Toplam volüm *</label>
               <div class="birimli">
-                <input id="f_dozVolum" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="20">
+                <input id="f_dozVolum" required type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="20">
                 <span class="birim" aria-hidden="true">mL</span>
               </div>
             </div>
@@ -995,9 +1014,8 @@ legend + * { clear: both; }
               </select>
             </div>
             <div class="alan">
-              <label for="f_servis">Servis / yoğun bakım <span id="servisZorunlu">*</span></label>
-              <input id="f_servis" list="liste_servis" autocomplete="off" placeholder="Listeden seçin veya yazın">
-              <datalist id="liste_servis"></datalist>
+              <label for="f_servis">Servis / yoğun bakım *</label>
+              <select id="f_servis" required></select>
             </div>
             <div class="alan dar">
               <label for="f_oda">Oda / yatak</label>
@@ -1135,6 +1153,7 @@ legend + * { clear: both; }
 
 <div id="bildirim" class="bildirim gizli"></div>
 <div id="yukleniyor" class="yukleniyor gizli"><div class="donen"></div></div>
+<div id="ilerleme" class="ilerleme gizli" role="progressbar" aria-label="Veriler yenileniyor"></div>
 
 <script>
 /* =====================================================================
@@ -1149,7 +1168,9 @@ var durum = {
   ayarlar: {},
   gorunum: 'panel',
   sonListe: [],
-  bekleyen: 0
+  bekleyen: 0,
+  arkaPlan: 0,
+  onbellek: { panel: null, panelZaman: 0, kayitlar: {} }
 };
 
 var TOKEN_ANAHTARI = 'epiblok_token';
@@ -1176,6 +1197,13 @@ function bildir(mesaj, tur) {
   bildir.zaman = setTimeout(function () { kutu.classList.add('gizli'); }, tur === 'hata' ? 6000 : 3200);
 }
 
+/** Arka plan yenilemelerinde ekranı kilitlemeyen ince çubuk. */
+function ilerlemeAc(ac) {
+  durum.arkaPlan += ac ? 1 : -1;
+  if (durum.arkaPlan < 0) durum.arkaPlan = 0;
+  el('ilerleme').classList.toggle('gizli', durum.arkaPlan === 0);
+}
+
 function yukleniyorAc(ac) {
   durum.bekleyen += ac ? 1 : -1;
   if (durum.bekleyen < 0) durum.bekleyen = 0;
@@ -1187,15 +1215,15 @@ function yukleniyorAc(ac) {
  * Content-Type text/plain bilerek secildi: application/json CORS on-kontrolune
  * (preflight) yol acar ve Apps Script buna cevap vermez.
  */
-function cagir(islem, veri, sessiz) {
-  if (!sessiz) yukleniyorAc(true);
+function cagir(islem, veri, sessiz, panelIste) {
+  if (!sessiz) yukleniyorAc(true); else ilerlemeAc(true);
   var kontrol = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   var zamanAsimi = setTimeout(function () { if (kontrol) kontrol.abort(); }, 45000);
 
   return fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ islem: islem, veri: veri || {}, token: durum.token }),
+    body: JSON.stringify({ islem: islem, veri: veri || {}, token: durum.token, panelIste: !!panelIste }),
     redirect: 'follow',
     signal: kontrol ? kontrol.signal : undefined
   }).then(function (cevap) {
@@ -1217,7 +1245,7 @@ function cagir(islem, veri, sessiz) {
     throw hata;
   }).finally(function () {
     clearTimeout(zamanAsimi);
-    if (!sessiz) yukleniyorAc(false);
+    if (!sessiz) yukleniyorAc(false); else ilerlemeAc(false);
   });
 }
 
@@ -1309,8 +1337,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (kayitliToken) {
     durum.token = kayitliToken;
-    cagir('oturumBilgisi')
-      .then(uygulamayiBaslat)
+    cagir('acilis')
+      .then(function (veri) {
+        panelOnbellegeAl(veri.panel);
+        uygulamayiBaslat(veri.baslangic);
+      })
       .catch(function () { girisEkraniniGoster(); });
   } else {
     girisEkraniniGoster();
@@ -1361,7 +1392,7 @@ function olaylariBagla() {
     dugme.addEventListener('click', function () { gorunumDegistir(dugme.dataset.gorunum); });
   });
 
-  el('yenileDugmesi').addEventListener('click', function () { gorunumuYenile(); });
+  el('yenileDugmesi').addEventListener('click', function () { gorunumuYenile(true); });
 
   el('kullaniciDugmesi').addEventListener('click', function (olay) {
     olay.stopPropagation();
@@ -1435,12 +1466,12 @@ function girisGonder(olay) {
     durum.token = sonuc.token;
     try { window.localStorage.setItem(TOKEN_ANAHTARI, sonuc.token); } catch (e) { /* yoksay */ }
     el('girisDugmesi').disabled = false;
-    return cagir('oturumBilgisi').then(function (veri) {
-      uygulamayiBaslat(veri);
-      if (sonuc.kullanici.sifreYenilensin) {
-        sifreDegistirKatmani(true);
-      }
-    });
+    // Giriş cevabı açılış verisini ve paneli de getirir; ayrıca istek atılmaz.
+    panelOnbellegeAl(sonuc.panel);
+    uygulamayiBaslat(sonuc.baslangic);
+    if (sonuc.kullanici.sifreYenilensin) {
+      sifreDegistirKatmani(true);
+    }
   }).catch(function (hata) {
     el('girisDugmesi').disabled = false;
     el('girisHata').textContent = hata.message;
@@ -1469,8 +1500,8 @@ function gorunumDegistir(ad) {
   gorunumuYenile();
 }
 
-function gorunumuYenile() {
-  if (durum.gorunum === 'panel') panelYukle();
+function gorunumuYenile(zorla) {
+  if (durum.gorunum === 'panel') panelYukle(zorla);
   else if (durum.gorunum === 'kayitlar') kayitlariYukle();
   // Yeni kayıt formu yalnızca ilk açılışta hazırlanır; sekmeler arasında
   // gidip gelen kullanıcı yarım kalan girdisini kaybetmesin.
@@ -1481,8 +1512,32 @@ function gorunumuYenile() {
 
 /* ------------------------- panel ------------------------- */
 
-function panelYukle() {
-  cagir('panel').then(function (veri) {
+/** Sunucudan gelen paneli saklar; panel açıksa hemen çizer. */
+function panelOnbellegeAl(veri) {
+  if (!veri) return;
+  durum.onbellek.panel = veri;
+  durum.onbellek.panelZaman = Date.now();
+  durum.onbellek.kayitlar = {};           // yazma sonrası listeler de eskidi
+  if (durum.gorunum === 'panel' && durum.kullanici) panelCiz(veri);
+}
+
+/**
+ * Önce eldeki paneli anında gösterir, sonra arka planda yeniler.
+ * Panel son birkaç saniyede geldiyse yeniden sormaz.
+ */
+function panelYukle(zorla) {
+  var onbellek = durum.onbellek.panel;
+  if (onbellek) panelCiz(onbellek);
+  if (!zorla && onbellek && Date.now() - durum.onbellek.panelZaman < 8000) return;
+  cagir('panel', {}, !!onbellek).then(function (veri) {
+    durum.onbellek.panel = veri;
+    durum.onbellek.panelZaman = Date.now();
+    if (durum.gorunum === 'panel') panelCiz(veri);
+  }).catch(hataGoster);
+}
+
+function panelCiz(veri) {
+  (function () {
     durum.ayarlar = veri.ayarlar || durum.ayarlar;
     ozetKartlariCiz(veri.ozet);
 
@@ -1496,7 +1551,7 @@ function panelYukle() {
 
     haftalikCiz(veri.haftalik);
     pcaCihazlariCiz(veri.pcaCihazlari || []);
-  }).catch(hataGoster);
+  })();
 }
 
 function ozetKartlariCiz(ozet) {
@@ -1690,12 +1745,30 @@ function filtreleriTopla() {
 }
 
 function kayitlariYukle() {
-  cagir('kayitListele', filtreleriTopla()).then(function (sonuc) {
-    durum.sonListe = sonuc.kayitlar;
-    el('listeBilgi').textContent = sonuc.toplam + ' kayıt bulundu' +
-      (sonuc.toplam > sonuc.kayitlar.length ? ' (ilk ' + sonuc.kayitlar.length + ' gösteriliyor)' : '');
-    listeCiz('kayitListesi', sonuc.kayitlar, 'Bu ölçütlere uyan kayıt yok.');
+  var filtre = filtreleriTopla();
+  var anahtar = JSON.stringify(filtre);
+  var onbellek = durum.onbellek.kayitlar[anahtar];
+  if (onbellek) kayitListesiniCiz(onbellek);
+  cagir('kayitListele', filtre, !!onbellek || durum.gorunum === 'kayitlar').then(function (sonuc) {
+    durum.onbellek.kayitlar[anahtar] = sonuc;
+    if (JSON.stringify(filtreleriTopla()) === anahtar) kayitListesiniCiz(sonuc);
   }).catch(hataGoster);
+}
+
+function kayitListesiniCiz(sonuc) {
+  durum.sonListe = sonuc.kayitlar;
+  el('listeBilgi').textContent = sonuc.toplam + ' kayıt bulundu' +
+    (sonuc.toplam > sonuc.kayitlar.length ? ' (ilk ' + sonuc.kayitlar.length + ' gösteriliyor)' : '');
+  listeCiz('kayitListesi', sonuc.kayitlar, 'Bu ölçütlere uyan kayıt yok.');
+}
+
+/** Yazma işlemi: cevapla gelen güncel paneli de saklar (ayrı panel isteği gerekmez). */
+function yazmaCagir(islem, veri) {
+  return cagir(islem, veri, false, true).then(function (sonuc) {
+    if (sonuc && sonuc._panel) panelOnbellegeAl(sonuc._panel);
+    else durum.onbellek.kayitlar = {};
+    return sonuc;
+  });
 }
 
 /* ------------------------- yeni / düzenle formu ------------------------- */
@@ -1708,7 +1781,7 @@ function formListeleriniDoldur() {
   secenekleriDoldur('filtreTip', durum.listeler.islemTipleri, 'Tüm işlem tipleri');
   datalistDoldur('liste_ilac', durum.listeler.ilaclar);
   secenekleriDoldur('f_uygulayan', durum.listeler.uygulayanlar, '— Seçiniz —');
-  datalistDoldur('liste_servis', durum.listeler.servisler);
+  secenekleriDoldur('f_servis', durum.listeler.servisler, '— Seçiniz —');
   pcaCihazSecenekleriniDoldur();
 }
 
@@ -1754,8 +1827,11 @@ function islemTipiDegisti() {
   // Blok ve perinöral kateterde taraf yalnızca sağ / sol / bilateral.
   tarafListesiniKur(tekDoz || perinoral);
   // Takılı kalan her şeyde (kateter, PCA) servis zorunlu: kateter nerede bilinsin.
-  el('f_servis').required = takili;
-  el('servisZorunlu').classList.toggle('gizli', !takili);
+  // Zorunlu alanlar yalnızca görünürken zorunlu (gizli zorunlu alan formu kilitler).
+  el('f_taraf').required = !el('alan_taraf').classList.contains('gizli');
+  el('f_seviye').required = epidural && !el('alan_seviye').classList.contains('gizli');
+  el('seviyeZorunlu').classList.toggle('gizli', !epidural);
+  el('f_kilavuz').required = !el('alan_kilavuz').classList.contains('gizli');
   // Yeni blok kaydında kliniğin en sık karışımı (8/2/10) hazır gelir.
   var yeniKayit = !el('kayitId').value;
   var varsayilanIlac = durum.listeler.varsayilanBlokIlaci || '';
@@ -1866,7 +1942,7 @@ function kayitGonder(olay) {
   };
 
   el('kayitKaydetDugmesi').disabled = true;
-  cagir('kayitKaydet', veri).then(function (sonuc) {
+  yazmaCagir('kayitKaydet', veri).then(function (sonuc) {
     el('kayitKaydetDugmesi').disabled = false;
     bildir(sonuc.yeni ? 'Kayıt eklendi.' : 'Kayıt güncellendi.', 'basari');
     kayitFormunuHazirla(null);
@@ -2022,7 +2098,7 @@ function detayCiz(kayit, takipler) {
   icerik.querySelectorAll('[data-takipsil]').forEach(function (dugme) {
     dugme.addEventListener('click', function () {
       if (!window.confirm('Bu takip ölçümü silinsin mi?')) return;
-      cagir('takipSil', { id: dugme.dataset.takipsil }).then(function () {
+      yazmaCagir('takipSil', { id: dugme.dataset.takipsil }).then(function () {
         bildir('Takip silindi.', 'basari');
         detayAc(kayit.id);
         gorunumuYenile();
@@ -2150,7 +2226,7 @@ function takipFormuAc(kayit, takip) {
   el('takipVazgec').addEventListener('click', function () { detayAc(kayit.id); });
   el('takipFormu').addEventListener('submit', function (olay) {
     olay.preventDefault();
-    cagir(duzenleme ? 'takipGuncelle' : 'takipEkle', {
+    yazmaCagir(duzenleme ? 'takipGuncelle' : 'takipEkle', {
       id: duzenleme ? takip.id : '',
       kayitId: kayit.id,
       olcumZamani: el('t_olcumZamani').value,
@@ -2274,7 +2350,7 @@ function kateterCekFormuAc(kayit) {
   el('cekForm').addEventListener('submit', function (olay) {
     olay.preventDefault();
     if (!el('c_ceken').value) { bildir('Çeken kişiyi seçin.', 'hata'); return; }
-    cagir('kateterCek', {
+    yazmaCagir('kateterCek', {
       id: kayit.id,
       cekilmeZamani: el('c_zaman').value,
       ceken: el('c_ceken').value,
@@ -2291,7 +2367,7 @@ function kateterCekFormuAc(kayit) {
 
 function kateterGeriAl(kayit) {
   if (!window.confirm('Bu kateterin çekilme kaydı silinip tekrar "takılı" duruma getirilecek. Onaylıyor musunuz?')) return;
-  cagir('kateterGeriAl', { id: kayit.id }).then(function () {
+  yazmaCagir('kateterGeriAl', { id: kayit.id }).then(function () {
     bildir('Kateter tekrar takılı olarak işaretlendi.', 'basari');
     detayAc(kayit.id);
     gorunumuYenile();
@@ -2300,7 +2376,7 @@ function kateterGeriAl(kayit) {
 
 function kayitSil(kayit) {
   if (!window.confirm('Bu kayıt silinsin mi? Kayıt listelerden kalkar; e-tabloda saklanmaya devam eder.')) return;
-  cagir('kayitSil', { id: kayit.id }).then(function () {
+  yazmaCagir('kayitSil', { id: kayit.id }).then(function () {
     bildir('Kayıt silindi.', 'basari');
     katmaniKapat();
     gorunumuYenile();
