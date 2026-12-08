@@ -1633,6 +1633,7 @@ function formListeleriniDoldur() {
   secenekleriDoldur('f_islemTipi', durum.listeler.islemTipleri, 'Seçiniz…');
   secenekleriDoldur('f_taraf', durum.listeler.taraflar, '—');
   secenekleriDoldur('f_kilavuz', durum.listeler.kilavuzlar, '—');
+  el('f_kilavuz').dataset.liste = 'genel';
   secenekleriDoldur('filtreTip', durum.listeler.islemTipleri, 'Tüm işlem tipleri');
   datalistDoldur('liste_ilac', durum.listeler.ilaclar);
   datalistDoldur('liste_uygulayan', durum.listeler.uygulayanlar);
@@ -1662,6 +1663,15 @@ function islemTipiDegisti() {
   });
   // "PCA takildi mi?" sorusu yalnizca epidural kateterde sorulur.
   var epidural = tip.toLowerCase().indexOf('epidural') !== -1;
+  // Epiduralde kılavuzluk LOR / asılı damla; diğerlerinde genel liste.
+  var oncekiKilavuz = el('f_kilavuz').value;
+  var kilavuzListesi = epidural && durum.listeler.epiduralKilavuzlar
+    ? durum.listeler.epiduralKilavuzlar : durum.listeler.kilavuzlar;
+  if (el('f_kilavuz').dataset.liste !== (epidural ? 'epidural' : 'genel')) {
+    secenekleriDoldur('f_kilavuz', kilavuzListesi, '—');
+    el('f_kilavuz').dataset.liste = epidural ? 'epidural' : 'genel';
+    if (kilavuzListesi.indexOf(oncekiKilavuz) !== -1) el('f_kilavuz').value = oncekiKilavuz;
+  }
   el('alan_pca').classList.toggle('gizli', !epidural);
   // Epidural her zaman orta hattan yapılır; taraf sorulmaz.
   if (epidural) el('alan_taraf').classList.add('gizli');
@@ -1697,6 +1707,8 @@ function kayitFormunuHazirla(kayit) {
     el('f_uygulayan').value = durum.kullanici.adSoyad || '';
   }
   islemTipiDegisti();
+  // Kılavuz listesi işlem tipine göre yeniden kurulduğu için kayıttaki değer sonradan yerleşir.
+  if (kayit) secimiKoru('f_kilavuz', kayit.kilavuz);
 }
 
 function kayitGonder(olay) {
@@ -1766,11 +1778,23 @@ function detayAc(kayitId) {
   }).catch(hataGoster);
 }
 
+/**
+ * Kaydı / ölçümü değiştirebilir mi? Yönetici her zaman; diğerleri yalnızca kendi girdiğini.
+ * Sunucu da aynı kuralı uygular; burası yalnızca düğmeleri gösterip gizler.
+ */
+function duzenleyebilirMi(sahipKullanici, sahipAdSoyad) {
+  var k = durum.kullanici || {};
+  if (k.rol === 'admin') return true;
+  if (sahipKullanici) return String(sahipKullanici).toLowerCase() === String(k.kullaniciAdi).toLowerCase();
+  return !!sahipAdSoyad && String(sahipAdSoyad).trim() === String(k.adSoyad || '').trim();
+}
+
 /** Kayit IV PCA ise "PCA", degilse "Kateter". */
 function cihazAdi(kayit) { return kayit.islemTipi === 'IV PCA' ? 'PCA' : 'Kateter'; }
 
 function detayCiz(kayit, takipler) {
   var html = '';
+  var kayitSahibi = duzenleyebilirMi(kayit.olusturan);
 
   if (kayit.sureUyarisi || kayit.agriUyarisi || kayit.takipUyarisi) {
     var uyarilar = [];
@@ -1820,9 +1844,9 @@ function detayCiz(kayit, takipler) {
     '<button class="dugme birincil" data-eylem="takipEkle">+ VAS / takip ekle</button>' +
     (kayit.aktifMi ? '<button class="dugme" data-eylem="kateterCek">' +
       (kayit.islemTipi === 'IV PCA' ? 'PCA\'yı sonlandır' : 'Kateteri çek') + '</button>' : '') +
-    (kayit.kateterMi && kayit.cekilmeZamani ? '<button class="dugme sade" data-eylem="kateterGeriAl">Çekilmeyi geri al</button>' : '') +
-    '<button class="dugme sade" data-eylem="duzenle">Düzenle</button>' +
-    '<button class="dugme tehlikeli" data-eylem="sil">Sil</button>' +
+    (kayit.kateterMi && kayit.cekilmeZamani && kayitSahibi ? '<button class="dugme sade" data-eylem="kateterGeriAl">Çekilmeyi geri al</button>' : '') +
+    (kayitSahibi ? '<button class="dugme sade" data-eylem="duzenle">Düzenle</button>' +
+      '<button class="dugme tehlikeli" data-eylem="sil">Sil</button>' : '') +
   '</div>';
 
   /* --- VAS grafiği ve tablosu --- */
@@ -1840,7 +1864,10 @@ function detayCiz(kayit, takipler) {
           '<td>' + esc(t.yanEtki || '—') + '</td>' +
           '<td>' + esc(t.kurtarmaAnaljezi || '—') + '</td>' +
           '<td>' + esc(t.olcen || '—') + '</td>' +
-          '<td><button class="dugme sade minik" data-takipsil="' + esc(t.id) + '">Sil</button></td>' +
+          '<td style="white-space:nowrap">' + (duzenleyebilirMi(t.ekleyen, t.olcen)
+            ? '<button class="dugme sade minik" data-takipduzenle="' + esc(t.id) + '">Düzenle</button>' +
+              '<button class="dugme sade minik" data-takipsil="' + esc(t.id) + '">Sil</button>'
+            : '') + '</td>' +
         '</tr>' + (t.not ? '<tr><td colspan="8" style="color:var(--soluk);font-size:.8rem">' + esc(t.not) + '</td></tr>' : '');
       }).join('') +
       '</tbody></table></div>';
@@ -1859,6 +1886,12 @@ function detayCiz(kayit, takipler) {
       if (eylem === 'kateterGeriAl') kateterGeriAl(kayit);
       if (eylem === 'duzenle') { katmaniKapat(); gorunumDegistir('yeni'); kayitFormunuHazirla(kayit); }
       if (eylem === 'sil') kayitSil(kayit);
+    });
+  });
+  icerik.querySelectorAll('[data-takipduzenle]').forEach(function (dugme) {
+    dugme.addEventListener('click', function () {
+      var takip = takipler.filter(function (t) { return String(t.id) === dugme.dataset.takipduzenle; })[0];
+      if (takip) takipFormuAc(kayit, takip);
     });
   });
   icerik.querySelectorAll('[data-takipsil]').forEach(function (dugme) {
@@ -1958,7 +1991,8 @@ function saatFarkiIstemci(baslangic, bitis) {
 
 /* ------------------------- takip / VAS formu ------------------------- */
 
-function takipFormuAc(kayit) {
+function takipFormuAc(kayit, takip) {
+  var duzenleme = !!takip;
   var html = '<form id="takipFormu"><div class="izgara">' +
     '<div class="alan"><label for="t_olcumZamani">Ölçüm zamanı</label>' +
       '<input id="t_olcumZamani" type="datetime-local" value="' + esc(simdiYerel()) + '"></div>' +
@@ -1978,18 +2012,21 @@ function takipFormuAc(kayit) {
     '<div class="alan genis"><label for="t_not">Not</label><textarea id="t_not" rows="2"></textarea></div>' +
   '</div>' +
   '<div class="form-alt"><button type="button" class="dugme sade" id="takipVazgec">Vazgeç</button>' +
-    '<button type="submit" class="dugme birincil">Takibi kaydet</button></div></form>';
+    '<button type="submit" class="dugme birincil">' + (duzenleme ? 'Değişiklikleri kaydet' : 'Takibi kaydet') +
+    '</button></div></form>';
 
-  katmaniAc('Takip ekle — ' + (kayit.protokolNo || kayit.islemAdi), html);
+  katmaniAc((duzenleme ? 'Takibi düzenle — ' : 'Takip ekle — ') + (kayit.protokolNo || kayit.islemAdi), html);
 
   secenekleriDoldur('t_bromage', durum.listeler.bromage, '—');
   secenekleriDoldur('t_kateterYeri', durum.listeler.kateterYeri, '—');
   yanEtkiSecimleriniKur();
+  if (duzenleme) takipFormunuDoldur(takip);
 
   el('takipVazgec').addEventListener('click', function () { detayAc(kayit.id); });
   el('takipFormu').addEventListener('submit', function (olay) {
     olay.preventDefault();
-    cagir('takipEkle', {
+    cagir(duzenleme ? 'takipGuncelle' : 'takipEkle', {
+      id: duzenleme ? takip.id : '',
       kayitId: kayit.id,
       olcumZamani: el('t_olcumZamani').value,
       vasIstirahat: el('t_vasIstirahat').value,
@@ -2001,12 +2038,47 @@ function takipFormuAc(kayit) {
       kurtarmaAnaljezi: el('t_kurtarmaAnaljezi').value,
       not: el('t_not').value
     }).then(function () {
-      bildir('Takip kaydedildi.', 'basari');
+      bildir(duzenleme ? 'Takip güncellendi.' : 'Takip kaydedildi.', 'basari');
       detayAc(kayit.id);
       if (durum.gorunum === 'panel') panelYukle();
     }).catch(hataGoster);
   });
   setTimeout(function () { el('t_vasIstirahat').focus(); }, 100);
+}
+
+/** Düzenlenecek ölçümün değerlerini forma yerleştirir. */
+function takipFormunuDoldur(takip) {
+  el('t_olcumZamani').value = String(takip.olcumZamani || '').slice(0, 16);
+  el('t_vasIstirahat').value = takip.vasIstirahat || '';
+  el('t_vasHareket').value = takip.vasHareket || '';
+  el('t_duyusalSeviye').value = takip.duyusalSeviye || '';
+  el('t_kurtarmaAnaljezi').value = takip.kurtarmaAnaljezi || '';
+  el('t_not').value = takip.not || '';
+  secimiKoru('t_bromage', takip.bromage);
+  secimiKoru('t_kateterYeri', takip.kateterYeri);
+
+  var kutular = el('t_yanEtki').querySelectorAll('input[type="checkbox"]');
+  String(takip.yanEtki || '').split(',').forEach(function (parca) {
+    var ad = parca.trim();
+    if (!ad) return;
+    var digerMi = ad.indexOf('Diğer:') === 0;
+    kutular.forEach(function (k) {
+      if (k.value === ad || (digerMi && k.value === 'Diğer')) k.checked = true;
+    });
+    if (digerMi) {
+      el('t_yanEtkiDiger').value = ad.slice(6).trim();
+      el('t_yanEtkiDiger').classList.remove('gizli');
+    }
+  });
+}
+
+/** Açılır listede değer yoksa (eski kayıt) seçenek olarak ekleyip seçer. */
+function secimiKoru(kimlik, deger) {
+  var secim = el(kimlik);
+  if (!secim || !deger) return;
+  var var_ = Array.prototype.some.call(secim.options, function (o) { return o.value === deger; });
+  if (!var_) secim.insertAdjacentHTML('beforeend', '<option value="' + esc(deger) + '">' + esc(deger) + '</option>');
+  secim.value = deger;
 }
 
 /** Yan etkileri işaretlenebilir çipler olarak kurar. "Yok" diğerleriyle birlikte seçilemez. */
