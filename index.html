@@ -532,6 +532,21 @@ legend + * { clear: both; }
 }
 .filtre-kart input[type="search"] { flex: 2 1 240px; width: auto; }
 .filtre-kart select, .filtre-kart input[type="date"] { flex: 1 1 150px; width: auto; }
+.hizli-filtre { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.hizli-cip {
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--cizgi-guclu);
+  background: var(--kart);
+  color: var(--metin);
+  font: inherit;
+  font-size: .92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hizli-cip:hover { background: var(--kart-alt); }
+.hizli-cip.etkin { background: var(--metin); border-color: var(--metin); color: var(--kart); }
 .satir-etiket { font-size: .9rem; font-weight: 600; }
 .liste-bilgi { font-size: .86rem; color: var(--soluk); margin: 4px 2px 10px; }
 
@@ -912,9 +927,8 @@ legend + * { clear: both; }
               <input id="f_uygulamaZamani" type="datetime-local" required>
             </div>
             <div class="alan">
-              <label for="f_uygulayan">Uygulayan hekim</label>
-              <input id="f_uygulayan" list="liste_uygulayan" autocomplete="off">
-              <datalist id="liste_uygulayan"></datalist>
+              <label for="f_uygulayan">Uygulayan hekim *</label>
+              <select id="f_uygulayan" required></select>
             </div>
           </div>
         </fieldset>
@@ -971,8 +985,8 @@ legend + * { clear: both; }
               <input id="f_oda" autocomplete="off">
             </div>
             <div class="alan genis">
-              <label for="f_tani">Tanı / ameliyat</label>
-              <input id="f_tani" autocomplete="off">
+              <label for="f_tani">Ameliyat *</label>
+              <input id="f_tani" autocomplete="off" required placeholder="örn. Laparoskopik kolesistektomi">
             </div>
             <div class="alan genis">
               <label for="f_notlar">Notlar</label>
@@ -990,6 +1004,13 @@ legend + * { clear: both; }
 
     <!-- ---------- KAYITLAR ---------- -->
     <section class="gorunum gizli" id="gorunum-kayitlar">
+      <div class="hizli-filtre yonetici gizli" id="hizliFiltre" role="group" aria-label="İşlem türüne göre getir">
+        <button type="button" class="hizli-cip etkin" data-tip="">Tümü</button>
+        <button type="button" class="hizli-cip" data-tip="Epidural kateter">Epiduraller</button>
+        <button type="button" class="hizli-cip" data-tip="Perinöral kateter">Perinöral kateterler</button>
+        <button type="button" class="hizli-cip" data-tip="IV PCA">IV PCA'lar</button>
+        <button type="button" class="hizli-cip" data-tip="Sinir bloğu (tek doz)">Bloklar</button>
+      </div>
       <div class="filtre-kart">
         <input id="filtreArama" type="search" placeholder="Protokol no, hasta, blok, servis ara…">
         <select id="filtreDurum">
@@ -997,7 +1018,7 @@ legend + * { clear: both; }
           <option value="aktif">Takılı kateter / PCA</option>
           <option value="pca">PCA'lı hastalar (takılı)</option>
           <option value="cekildi">Çekilmiş / sonlanmış</option>
-          <option value="tekdoz">Tek doz bloklar</option>
+          <option value="tekdoz">Bloklar</option>
           <option value="uyari">Uyarı verenler</option>
         </select>
         <select id="filtreTip"><option value="">Tüm işlem tipleri</option></select>
@@ -1183,10 +1204,20 @@ function cagir(islem, veri, sessiz) {
 
 function hataGoster(hata) { bildir(hata.message || String(hata), 'hata'); }
 
+/**
+ * E-tablodan gelen zamanı "2026-08-16T14:30" biçimine getirir.
+ * Tablo bazı hücreleri "2026-08-16 14:30:00" diye döndürebiliyor.
+ */
+function zamanNormal(metin) {
+  var m = String(metin || '').trim().match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}):(\d{2}))?/);
+  if (!m) return String(metin || '');
+  return m[2] ? m[1] + 'T' + ('0' + m[2]).slice(-2) + ':' + m[3] : m[1];
+}
+
 /** "2026-08-16T14:30" -> "16.08.2026 14:30" */
 function zamanBicimle(metin, sadeceGun) {
   if (!metin) return '—';
-  var p = String(metin).split('T');
+  var p = zamanNormal(metin).split('T');
   var g = p[0].split('-');
   if (g.length !== 3) return metin;
   var tarih = g[2] + '.' + g[1] + '.' + g[0];
@@ -1327,6 +1358,15 @@ function olaylariBagla() {
   });
 
   el('kayitFormu').addEventListener('submit', kayitGonder);
+  el('hizliFiltre').addEventListener('click', function (olay) {
+    var dugme = olay.target.closest('.hizli-cip');
+    if (!dugme) return;
+    el('filtreTip').value = dugme.dataset.tip;
+    el('filtreDurum').value = '';
+    hizliFiltreyiIsaretle();
+    kayitlariYukle();
+  });
+  el('filtreTip').addEventListener('change', hizliFiltreyiIsaretle);
   el('formTemizle').addEventListener('click', function () { kayitFormunuHazirla(null); });
   el('f_islemTipi').addEventListener('change', islemTipiDegisti);
   el('f_pca').addEventListener('change', pcaAlaniniGuncelle);
@@ -1539,9 +1579,9 @@ function kayitOgesiHtml(kayit) {
   var rozetler = '';
   if (kayit.aktifMi) rozetler += '<span class="etiket-rozet iyi">Takılı</span>';
   else if (kayit.kateterMi) rozetler += '<span class="etiket-rozet">Çekildi</span>';
-  else rozetler += '<span class="etiket-rozet ana">Tek doz</span>';
+  else rozetler += '<span class="etiket-rozet ana">Blok</span>';
   if (kayit.pcaMi) rozetler += '<span class="etiket-rozet ana">PCA' + (kayit.pcaCihaz ? ' ' + esc(kayit.pcaCihaz) : '') + '</span>';
-  if (kayit.taraf) rozetler += '<span class="etiket-rozet">' + esc(kayit.taraf) + '</span>';
+  if (kayit.taraf && !epiduralKaydi(kayit)) rozetler += '<span class="etiket-rozet">' + esc(kayit.taraf) + '</span>';
   if (kayit.sureUyarisi) rozetler += '<span class="etiket-rozet uyari">Süre uzun</span>';
   if (kayit.agriUyarisi) rozetler += '<span class="etiket-rozet tehlike">VAS yüksek</span>';
   if (kayit.takipUyarisi) rozetler += '<span class="etiket-rozet uyari">Takip yok</span>';
@@ -1590,6 +1630,9 @@ function kateterCetveli(kayit) {
     '<span>Eşik ' + esikGun + ' gün</span></div>';
 }
 
+/** Epidural kayıtlarda taraf her zaman orta hat; ayrıca gösterilmez. */
+function epiduralKaydi(kayit) { return String(kayit.islemTipi || '').toLowerCase().indexOf('epidural') !== -1; }
+
 function listeCiz(hedefId, kayitlar, bosMesaj) {
   var hedef = el(hedefId);
   if (!kayitlar || !kayitlar.length) {
@@ -1606,6 +1649,14 @@ var listeZamanlayici = null;
 function geciktirilmisListele() {
   clearTimeout(listeZamanlayici);
   listeZamanlayici = setTimeout(kayitlariYukle, 280);
+}
+
+/** Yönetici kısayollarında seçili türü işaretler. */
+function hizliFiltreyiIsaretle() {
+  var tip = el('filtreTip').value;
+  el('hizliFiltre').querySelectorAll('.hizli-cip').forEach(function (c) {
+    c.classList.toggle('etkin', c.dataset.tip === tip);
+  });
 }
 
 function filtreleriTopla() {
@@ -1636,7 +1687,7 @@ function formListeleriniDoldur() {
   el('f_kilavuz').dataset.liste = 'genel';
   secenekleriDoldur('filtreTip', durum.listeler.islemTipleri, 'Tüm işlem tipleri');
   datalistDoldur('liste_ilac', durum.listeler.ilaclar);
-  datalistDoldur('liste_uygulayan', durum.listeler.uygulayanlar);
+  secenekleriDoldur('f_uygulayan', durum.listeler.uygulayanlar, '— Seçiniz —');
   datalistDoldur('liste_servis', durum.listeler.servisler);
   pcaCihazSecenekleriniDoldur();
 }
@@ -1704,7 +1755,12 @@ function kayitFormunuHazirla(kayit) {
 
   if (!kayit) {
     el('f_uygulamaZamani').value = simdiYerel();
-    el('f_uygulayan').value = durum.kullanici.adSoyad || '';
+    el('f_uygulayan').value = '';
+    secimiKoru('f_uygulayan', durum.kullanici.adSoyad, true);
+  }
+  if (kayit) {
+    secimiKoru('f_uygulayan', kayit.uygulayan);
+    el('f_uygulamaZamani').value = zamanNormal(kayit.uygulamaZamani);
   }
   islemTipiDegisti();
   // Kılavuz listesi işlem tipine göre yeniden kurulduğu için kayıttaki değer sonradan yerleşir.
@@ -1807,7 +1863,7 @@ function detayCiz(kayit, takipler) {
   html += '<div class="bilgi-izgara">' +
     bilgiOge('İşlem', kayit.islemAdi) +
     bilgiOge('Tip', kayit.islemTipi) +
-    bilgiOge('Taraf', kayit.taraf) +
+    (epiduralKaydi(kayit) ? '' : bilgiOge('Taraf', kayit.taraf)) +
     bilgiOge('Seviye', kayit.seviye) +
     bilgiOge('Kılavuzluk', kayit.kilavuz) +
     bilgiOge('Kateter derinliği', kayit.kateterDerinlik) +
@@ -1819,7 +1875,7 @@ function detayCiz(kayit, takipler) {
     bilgiOge('Hasta', kayit.hastaAdi) +
     bilgiOge('Yaş / cinsiyet', [kayit.yas, kayit.cinsiyet].filter(Boolean).join(' / ')) +
     bilgiOge('Servis / oda', [kayit.servis, kayit.oda].filter(Boolean).join(' / ')) +
-    bilgiOge('Tanı', kayit.tani) +
+    bilgiOge('Ameliyat', kayit.tani) +
     bilgiOge('İlaç', kayit.ilac) +
     bilgiOge('Doz / volüm', kayit.dozVolum) +
     bilgiOge('İnfüzyon', kayit.infuzyon) +
@@ -2048,7 +2104,7 @@ function takipFormuAc(kayit, takip) {
 
 /** Düzenlenecek ölçümün değerlerini forma yerleştirir. */
 function takipFormunuDoldur(takip) {
-  el('t_olcumZamani').value = String(takip.olcumZamani || '').slice(0, 16);
+  el('t_olcumZamani').value = zamanNormal(takip.olcumZamani);
   el('t_vasIstirahat').value = takip.vasIstirahat || '';
   el('t_vasHareket').value = takip.vasHareket || '';
   el('t_duyusalSeviye').value = takip.duyusalSeviye || '';
@@ -2073,11 +2129,14 @@ function takipFormunuDoldur(takip) {
 }
 
 /** Açılır listede değer yoksa (eski kayıt) seçenek olarak ekleyip seçer. */
-function secimiKoru(kimlik, deger) {
+function secimiKoru(kimlik, deger, sadeceVarsa) {
   var secim = el(kimlik);
   if (!secim || !deger) return;
   var var_ = Array.prototype.some.call(secim.options, function (o) { return o.value === deger; });
-  if (!var_) secim.insertAdjacentHTML('beforeend', '<option value="' + esc(deger) + '">' + esc(deger) + '</option>');
+  if (!var_) {
+    if (sadeceVarsa) return;
+    secim.insertAdjacentHTML('beforeend', '<option value="' + esc(deger) + '">' + esc(deger) + '</option>');
+  }
   secim.value = deger;
 }
 
@@ -2125,7 +2184,7 @@ function kateterCekFormuAc(kayit) {
     '<div class="alan"><label for="c_zaman">Çekilme zamanı</label>' +
       '<input id="c_zaman" type="datetime-local" value="' + esc(simdiYerel()) + '" required></div>' +
     '<div class="alan"><label for="c_ceken">Çeken kişi</label>' +
-      '<input id="c_ceken" value="' + esc(durum.kullanici.adSoyad || '') + '"></div>' +
+      '<select id="c_ceken"></select></div>' +
     (pca ? '' :
     '<div class="alan"><label for="c_ucTam">Kateter ucu tam mı?</label>' +
       '<select id="c_ucTam"><option value="Evet">Evet, tam çıktı</option>' +
@@ -2139,10 +2198,13 @@ function kateterCekFormuAc(kayit) {
 
   katmaniAc(pca ? 'PCA\'yı sonlandır' : 'Kateteri çek', html);
   secenekleriDoldur('c_komplikasyon', durum.listeler.komplikasyonlar);
+  secenekleriDoldur('c_ceken', durum.listeler.uygulayanlar, '— Seçiniz —');
+  secimiKoru('c_ceken', durum.kullanici.adSoyad, true);
 
   el('cekVazgec').addEventListener('click', function () { detayAc(kayit.id); });
   el('cekForm').addEventListener('submit', function (olay) {
     olay.preventDefault();
+    if (!el('c_ceken').value) { bildir('Çeken kişiyi seçin.', 'hata'); return; }
     cagir('kateterCek', {
       id: kayit.id,
       cekilmeZamani: el('c_zaman').value,
