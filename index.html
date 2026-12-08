@@ -556,9 +556,19 @@ legend + * { clear: both; }
   position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   color: var(--soluk); font-weight: 600; pointer-events: none;
 }
-.blok-secim { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
-.blok-satir { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.blok-secim { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.blok-satir {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--cizgi);
+}
+.blok-satir:last-child { border-bottom: 0; padding-bottom: 0; }
 .blok-satir .blok-no { font-weight: 700; color: var(--soluk); text-align: right; }
+.blok-satir .blok-alt { grid-column: 2 / 4; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.blok-satir .blok-alt label { display: block; font-size: .8rem; color: var(--soluk); font-weight: 600; margin-bottom: 4px; }
 .blok-satir .blok-diger { grid-column: 2 / 4; }
 .blok-satir .blok-sil { min-height: 44px; min-width: 44px; padding: 0; }
 #blokEkle { margin-top: 2px; }
@@ -968,9 +978,13 @@ legend + * { clear: both; }
               <label for="f_uygulamaZamani">Uygulama tarihi ve saati *</label>
               <input id="f_uygulamaZamani" type="datetime-local" required>
             </div>
-            <div class="alan">
+            <div class="alan" id="alan_uygulayan">
               <label for="f_uygulayan">Uygulayan hekim *</label>
               <select id="f_uygulayan" required></select>
+            </div>
+            <div class="alan" id="alan_uygulayan2">
+              <label for="f_uygulayan2">2. uygulayan hekim <span class="ipucu">(isteğe bağlı)</span></label>
+              <select id="f_uygulayan2"></select>
             </div>
           </div>
         </fieldset>
@@ -1811,6 +1825,7 @@ function formListeleriniDoldur() {
   secenekleriDoldur('filtreTip', durum.listeler.islemTipleri, 'Tüm işlem tipleri');
   datalistDoldur('liste_ilac', durum.listeler.ilaclar);
   secenekleriDoldur('f_uygulayan', durum.listeler.uygulayanlar, '— Seçiniz —');
+  secenekleriDoldur('f_uygulayan2', durum.listeler.uygulayanlar, '— Yok —');
   secenekleriDoldur('f_servis', durum.listeler.servisler, '— Seçiniz —');
   pcaCihazSecenekleriniDoldur();
 }
@@ -1850,6 +1865,12 @@ function islemTipiDegisti() {
   el('alan_pca').classList.toggle('gizli', !epidural);
   // Epidural her zaman orta hattan yapılır; taraf sorulmaz.
   if (epidural) el('alan_taraf').classList.add('gizli');
+  // Blokta taraf ve uygulayan her blok için ayrı sorulur; genel alanlar gizlenir.
+  var blokModu = islemAdiModu(tip) === 'blok';
+  if (blokModu) el('alan_taraf').classList.add('gizli');
+  el('alan_uygulayan').classList.toggle('gizli', blokModu);
+  el('alan_uygulayan2').classList.toggle('gizli', blokModu);
+  el('f_uygulayan').required = !blokModu;
 
   var tekDoz = tip === 'Sinir bloğu (tek doz)';
   var perinoral = tip === 'Perinöral kateter';
@@ -1898,6 +1919,7 @@ function islemAdiModunuKur(tip) {
     secenekleriDoldur('f_epiduralTuru', durum.listeler.epiduralAdlari, '— Seçiniz —');
   }
   if (mod === 'blok' && !el('blokSecim').children.length) blokSeciminiKur();
+  else if (el('blokSecim').children.length) blokSatirlariniGuncelle();
 }
 
 /**
@@ -1907,9 +1929,9 @@ function islemAdiModunuKur(tip) {
  */
 function blokSeciminiKur() {
   el('blokSecim').innerHTML = '';
-  blokSatiriEkle('');
+  blokSatiriEkle();
   if (!el('blokEkle').dataset.bagli) {
-    el('blokEkle').addEventListener('click', function () { blokSatiriEkle(''); });
+    el('blokEkle').addEventListener('click', function () { blokSatiriEkle(); });
     el('blokEkle').dataset.bagli = '1';
   }
 }
@@ -1924,75 +1946,123 @@ function blokSecenekleriHtml() {
     '<optgroup label="Listede yoksa"><option value="Diğer">Diğer (yazın)</option></optgroup>';
 }
 
-/** Yeni bir blok satırı ekler; deger listede yoksa "Diğer" olarak yazılır. */
-function blokSatiriEkle(deger) {
+/** Seçenek listesinden <option> dizisi üretir. */
+function secenekHtml(liste, bosEtiket) {
+  return '<option value="">' + esc(bosEtiket) + '</option>' + (liste || []).map(function (d) {
+    return '<option value="' + esc(d) + '">' + esc(d) + '</option>';
+  }).join('');
+}
+
+/**
+ * Yeni bir blok satırı ekler: blok, taraf ve uygulayan ayrı ayrı sorulur
+ * (2. bloğu başka biri, başka tarafa yapmış olabilir).
+ * bilgi: {blok, taraf, uygulayan} ya da boş. Listede olmayan blok "Diğer" olur.
+ */
+function blokSatiriEkle(bilgi) {
+  bilgi = bilgi || {};
+  var satirlar = el('blokSecim').querySelectorAll('.blok-satir');
+  var onceki = satirlar.length ? satirlar[satirlar.length - 1] : null;
+  var taraflar = (durum.listeler.taraflar || []).filter(function (t) { return t !== 'Orta hat'; });
+
   var satir = document.createElement('div');
   satir.className = 'blok-satir';
   satir.innerHTML = '<span class="blok-no"></span>' +
     '<select class="blok-sec" aria-label="Blok">' + blokSecenekleriHtml() + '</select>' +
     '<button type="button" class="dugme sade blok-sil" aria-label="Bu bloğu kaldır" title="Kaldır">✕</button>' +
-    '<input class="blok-diger gizli" placeholder="Listede olmayan blok (yazın)" autocomplete="off">';
+    '<input class="blok-diger gizli" placeholder="Listede olmayan blok (yazın)" autocomplete="off">' +
+    '<div class="blok-alt">' +
+      '<div><label>Taraf *</label><select class="blok-taraf">' + secenekHtml(taraflar, '—') + '</select></div>' +
+      '<div><label>Yapan *</label><select class="blok-yapan">' + secenekHtml(durum.listeler.uygulayanlar, '— Seçiniz —') + '</select></div>' +
+    '</div>';
   el('blokSecim').appendChild(satir);
+
   var secim = satir.querySelector('.blok-sec');
   var diger = satir.querySelector('.blok-diger');
+  var deger = bilgi.blok || '';
   if (deger) {
-    var listede = Array.prototype.some.call(secim.options, function (o) {
-      return o.value !== 'Diğer' && o.value && o.value.toLocaleLowerCase('tr') === deger.toLocaleLowerCase('tr');
-    });
-    if (listede) {
-      Array.prototype.forEach.call(secim.options, function (o) {
-        if (o.value.toLocaleLowerCase('tr') === deger.toLocaleLowerCase('tr')) secim.value = o.value;
-      });
-    } else {
-      secim.value = 'Diğer';
-      diger.value = deger;
-    }
+    var eslesen = Array.prototype.filter.call(secim.options, function (o) {
+      return o.value && o.value !== 'Diğer' && o.value.toLocaleLowerCase('tr') === deger.toLocaleLowerCase('tr');
+    })[0];
+    if (eslesen) secim.value = eslesen.value;
+    else { secim.value = 'Diğer'; diger.value = deger; }
   }
-  secim.addEventListener('change', blokSatirlariniGuncelle);
+  // Taraf ve yapan: kayıttan gelir; yoksa bir önceki bloktan, ilk blokta oturumdaki hekim.
+  var oncekiTaraf = onceki ? onceki.querySelector('.blok-taraf').value : '';
+  var oncekiYapan = onceki ? onceki.querySelector('.blok-yapan').value : durum.kullanici.adSoyad;
+  secimiKoru(satir.querySelector('.blok-taraf'), bilgi.taraf || oncekiTaraf, true);
+  secimiKoru(satir.querySelector('.blok-yapan'), bilgi.uygulayan || oncekiYapan, !bilgi.uygulayan);
+
+  [secim, satir.querySelector('.blok-taraf'), satir.querySelector('.blok-yapan')].forEach(function (s) {
+    s.addEventListener('change', blokSatirlariniGuncelle);
+  });
   diger.addEventListener('input', blokSatirlariniGuncelle);
   satir.querySelector('.blok-sil').addEventListener('click', function () {
     satir.remove();
-    if (!el('blokSecim').children.length) blokSatiriEkle('');
+    if (!el('blokSecim').children.length) blokSatiriEkle();
     blokSatirlariniGuncelle();
   });
   blokSatirlariniGuncelle();
   if (!deger && el('blokSecim').children.length > 1) secim.focus();
 }
 
-/** Numaraları, "Diğer" kutularını, tekrar seçimi ve "+ blok ekle" düğmesini günceller. */
+/** Numaraları, zorunlulukları, tekrar seçimi ve "+ blok ekle" düğmesini günceller. */
 function blokSatirlariniGuncelle() {
   var satirlar = Array.prototype.slice.call(el('blokSecim').querySelectorAll('.blok-satir'));
   var secilenler = satirlar.map(function (s) { return s.querySelector('.blok-sec').value; });
+  var aktif = !el('alan_blokSecim').classList.contains('gizli');
   satirlar.forEach(function (s, i) {
     var secim = s.querySelector('.blok-sec');
     var diger = s.querySelector('.blok-diger');
     s.querySelector('.blok-no').textContent = (i + 1) + '.';
     s.querySelector('.blok-sil').classList.toggle('gizli', satirlar.length === 1);
-    secim.required = i === 0;
+    // Blok alanı gizliyken (başka işlem tipi) hiçbir blok alanı zorunlu olmasın;
+    // gizli zorunlu alan formun kaydedilmesini engeller.
+    secim.required = aktif;
+    s.querySelector('.blok-taraf').required = aktif;
+    s.querySelector('.blok-yapan').required = aktif;
     var digerMi = secim.value === 'Diğer';
     diger.classList.toggle('gizli', !digerMi);
-    diger.required = digerMi;
-    // Aynı blok iki kez seçilmesin ("Diğer" hariç).
+    diger.required = aktif && digerMi;
     Array.prototype.forEach.call(secim.options, function (o) {
       o.disabled = !!o.value && o.value !== 'Diğer' && o.value !== secim.value && secilenler.indexOf(o.value) !== -1;
     });
   });
   var son = satirlar[satirlar.length - 1];
-  var sonDolu = son && son.querySelector('.blok-sec').value &&
-    (son.querySelector('.blok-sec').value !== 'Diğer' || son.querySelector('.blok-diger').value.trim());
+  var sonDolu = !!son && blokSatiriOku(son) && son.querySelector('.blok-taraf').value && son.querySelector('.blok-yapan').value;
   el('blokEkle').textContent = '+ ' + (satirlar.length + 1) + '. blok ekle';
   el('blokEkle').classList.toggle('gizli', !sonDolu);
 }
 
+/** Bir satırdaki blok adını okur ("Diğer" ise yazılanı). */
+function blokSatiriOku(satir) {
+  var deger = satir.querySelector('.blok-sec').value;
+  if (deger === 'Diğer') deger = satir.querySelector('.blok-diger').value.trim().replace(/\s*\+\s*/g, ', ');
+  return deger;
+}
+
+/** Blok ayrıntısı: [{blok, taraf, uygulayan}, ...] */
+function blokDetayOku() {
+  var liste = [];
+  el('blokSecim').querySelectorAll('.blok-satir').forEach(function (s) {
+    var blok = blokSatiriOku(s);
+    if (!blok) return;
+    liste.push({ blok: blok, taraf: s.querySelector('.blok-taraf').value, uygulayan: s.querySelector('.blok-yapan').value });
+  });
+  return liste;
+}
+
 /** Seçili blokları "Femoral + Popliteal" biçiminde birleştirir. */
 function seciliBloklar() {
-  var parcalar = [];
-  el('blokSecim').querySelectorAll('.blok-satir').forEach(function (s) {
-    var deger = s.querySelector('.blok-sec').value;
-    if (deger === 'Diğer') deger = s.querySelector('.blok-diger').value.trim().replace(/\s*\+\s*/g, ', ');
-    if (deger && parcalar.indexOf(deger) === -1) parcalar.push(deger);
-  });
-  return parcalar.join(' + ');
+  var adlar = [];
+  blokDetayOku().forEach(function (b) { if (adlar.indexOf(b.blok) === -1) adlar.push(b.blok); });
+  return adlar.join(' + ');
+}
+
+/** Listedeki benzersiz değerleri ayraçla birleştirir. */
+function benzersizBirlestir(liste, ayrac) {
+  var sonuc = [];
+  liste.forEach(function (d) { if (d && sonuc.indexOf(d) === -1) sonuc.push(d); });
+  return sonuc.join(ayrac);
 }
 
 /** Formdaki işlem adını, tipe göre doğru alandan okur. */
@@ -2003,22 +2073,31 @@ function islemAdiOku() {
   return el('f_islemAdi').value;
 }
 
-/** Düzenlenen kaydın işlem adını ilgili alana yerleştirir. */
-function islemAdiDoldur(islemAdi) {
+/** Düzenlenen kaydın işlem adını (blokta blok ayrıntısını) ilgili alana yerleştirir. */
+function islemAdiDoldur(kayit) {
+  var islemAdi = kayit.islemAdi;
   var mod = islemAdiModu(el('f_islemTipi').value);
   if (mod === 'epidural') { secimiKoru('f_epiduralTuru', islemAdi, true); return; }
   if (mod !== 'blok') { el('f_islemAdi').value = islemAdi || ''; return; }
+  var detay = [];
+  try { detay = kayit.blokDetay ? JSON.parse(kayit.blokDetay) : []; } catch (e) { detay = []; }
+  if (!detay.length) {
+    // Eski kayıt: bloklar ada yazılı; taraf tekse ve yapan ilk hekimse ondan doldur.
+    var taraf = String(kayit.taraf || '').indexOf('/') === -1 ? kayit.taraf : '';
+    var yapan = String(kayit.uygulayan || '').split(' + ')[0];
+    detay = String(islemAdi || '').split(' + ').map(function (p) { return p.trim(); }).filter(Boolean)
+      .map(function (ad) { return { blok: ad, taraf: taraf, uygulayan: yapan }; });
+  }
   el('blokSecim').innerHTML = '';
-  var parcalar = String(islemAdi || '').split(' + ').map(function (p) { return p.trim(); }).filter(Boolean);
-  if (!parcalar.length) parcalar = [''];
-  parcalar.forEach(function (p) { blokSatiriEkle(p); });
+  if (!detay.length) blokSatiriEkle();
+  detay.forEach(function (b) { blokSatiriEkle(b); });
 }
 
 /** Yeni kayıtta blok seçimini tek boş satıra döndürür. */
 function blokSecimiTemizle() {
   if (!el('blokSecim').children.length) return;
   el('blokSecim').innerHTML = '';
-  blokSatiriEkle('');
+  blokSatiriEkle();
 }
 
 /** Taraf listesini kurar; yanal işlemlerde "Orta hat" seçeneği çıkarılır. */
@@ -2076,12 +2155,15 @@ function kayitFormunuHazirla(kayit) {
     secimiKoru('f_uygulayan', durum.kullanici.adSoyad, true);
   }
   if (kayit) {
-    secimiKoru('f_uygulayan', kayit.uygulayan);
+    var uygulayanlar = String(kayit.uygulayan || '').split(' + ');
+    secimiKoru('f_uygulayan', uygulayanlar[0]);
+    el('f_uygulayan2').value = '';
+    if (uygulayanlar[1]) secimiKoru('f_uygulayan2', uygulayanlar[1]);
     el('f_uygulamaZamani').value = zamanNormal(kayit.uygulamaZamani);
     el('f_dozVolum').value = sayiAyikla(kayit.dozVolum);
   }
   islemTipiDegisti();
-  if (kayit) islemAdiDoldur(kayit.islemAdi);
+  if (kayit) islemAdiDoldur(kayit);
   else { blokSecimiTemizle(); el('f_epiduralTuru').value = ''; }
   // Epiduralde PCA sorusu zorunlu; varsayılan "Hayır".
   if (!el('f_pca').value) el('f_pca').value = 'Hayır';
@@ -2107,7 +2189,7 @@ function kayitGonder(olay) {
     pca: el('f_pca').value,
     pcaCihaz: el('alan_pcaCihaz').classList.contains('gizli') ? '' : el('f_pcaCihaz').value,
     uygulamaZamani: el('f_uygulamaZamani').value,
-    uygulayan: el('f_uygulayan').value,
+    uygulayan: '',
     ilac: el('f_ilac').value,
     dozVolum: el('f_dozVolum').value ? String(el('f_dozVolum').value).replace(',', '.') + ' mL' : '',
     infuzyon: el('alan_infuzyon').classList.contains('gizli') ? '' : el('f_infuzyon').value,
@@ -2122,6 +2204,15 @@ function kayitGonder(olay) {
     notlar: el('f_notlar').value
   };
 
+  if (islemAdiModu(veri.islemTipi) === 'blok') {
+    var detay = blokDetayOku();
+    veri.taraf = benzersizBirlestir(detay.map(function (b) { return b.taraf; }), ' / ');
+    veri.uygulayan = benzersizBirlestir(detay.map(function (b) { return b.uygulayan; }), ' + ');
+    veri.blokDetay = JSON.stringify(detay);
+  } else {
+    veri.uygulayan = benzersizBirlestir([el('f_uygulayan').value, el('f_uygulayan2').value], ' + ');
+    veri.blokDetay = '';
+  }
   if (!veri.islemAdi) {
     bildir(islemAdiModu(veri.islemTipi) === 'blok' ? 'En az bir blok seçin.' : 'İşlem adını seçin.', 'hata');
     return;
@@ -2174,6 +2265,16 @@ function duzenleyebilirMi(sahipKullanici, sahipAdSoyad) {
   return !!sahipAdSoyad && String(sahipAdSoyad).trim() === String(k.adSoyad || '').trim();
 }
 
+/** Blok ayrıntısını "Aksiller (Sağ, Dr. A); Popliteal (Sol, Dr. B)" biçiminde yazar. */
+function blokDetayMetni(metin) {
+  var liste = [];
+  try { liste = metin ? JSON.parse(metin) : []; } catch (e) { return ''; }
+  if (liste.length < 2) return '';     // tek blokta taraf ve uygulayan zaten ayrı satırlarda
+  return liste.map(function (b) {
+    return b.blok + ' (' + [b.taraf, b.uygulayan].filter(Boolean).join(', ') + ')';
+  }).join('; ');
+}
+
 /** Kayit IV PCA ise "PCA", degilse "Kateter". */
 function cihazAdi(kayit) { return kayit.islemTipi === 'IV PCA' ? 'PCA' : 'Kateter'; }
 
@@ -2198,6 +2299,7 @@ function detayCiz(kayit, takipler) {
     bilgiOge('Kateter derinliği', kayit.kateterDerinlik) +
     bilgiOge('Uygulama', zamanBicimle(kayit.uygulamaZamani)) +
     bilgiOge('Uygulayan', kayit.uygulayan) +
+    bilgiOge('Bloklar', blokDetayMetni(kayit.blokDetay)) +
     (kayit.kateterMi ? bilgiOge('Süre', sureBicimle(kayit.sureSaat)) : '') +
     (kayit.planlananGun ? bilgiOge('Planlanan', kayit.planlananGun + ' gün') : '') +
     bilgiOge('Protokol no', kayit.protokolNo) +
@@ -2460,7 +2562,7 @@ function takipFormunuDoldur(takip) {
 
 /** Açılır listede değer yoksa (eski kayıt) seçenek olarak ekleyip seçer. */
 function secimiKoru(kimlik, deger, sadeceVarsa) {
-  var secim = el(kimlik);
+  var secim = typeof kimlik === 'string' ? el(kimlik) : kimlik;
   if (!secim || !deger) return;
   var var_ = Array.prototype.some.call(secim.options, function (o) { return o.value === deger; });
   if (!var_) {
