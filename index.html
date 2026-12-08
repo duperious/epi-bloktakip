@@ -608,7 +608,7 @@ legend {
 
       <div class="bolum">
         <div class="bolum-baslik">
-          <h2>Takılı kateterler</h2>
+          <h2>Takılı kateter ve PCA'lar</h2>
           <span class="rozet" id="aktifSayaci">0</span>
         </div>
         <div id="aktifKateterListesi" class="liste"></div>
@@ -646,7 +646,7 @@ legend {
               <input id="f_islemAdi" list="liste_islemAdi" required autocomplete="off">
               <datalist id="liste_islemAdi"></datalist>
             </div>
-            <div class="alan">
+            <div class="alan" id="alan_taraf">
               <label for="f_taraf">Taraf</label>
               <select id="f_taraf"></select>
             </div>
@@ -654,17 +654,25 @@ legend {
               <label for="f_seviye">Seviye / giriş aralığı</label>
               <input id="f_seviye" placeholder="örn. T8-9, L3-4" autocomplete="off">
             </div>
-            <div class="alan">
+            <div class="alan" id="alan_kilavuz">
               <label for="f_kilavuz">Kılavuzluk yöntemi</label>
               <select id="f_kilavuz"></select>
             </div>
-            <div class="alan kateter-alani">
+            <div class="alan kateter-alani" id="alan_derinlik">
               <label for="f_kateterDerinlik">Kateter derinliği (ciltte, cm)</label>
               <input id="f_kateterDerinlik" placeholder="örn. 10 cm / 5 cm içeride" autocomplete="off">
             </div>
             <div class="alan kateter-alani">
               <label for="f_planlananGun">Planlanan kalış süresi (gün)</label>
               <input id="f_planlananGun" type="number" min="0" max="60" step="1" placeholder="örn. 3">
+            </div>
+            <div class="alan gizli" id="alan_pca">
+              <label for="f_pca">PCA (PCEA) takıldı mı?</label>
+              <select id="f_pca">
+                <option value="">—</option>
+                <option>Evet</option>
+                <option>Hayır</option>
+              </select>
             </div>
             <div class="alan">
               <label for="f_uygulamaZamani">Uygulama tarihi ve saati *</label>
@@ -752,8 +760,9 @@ legend {
         <input id="filtreArama" type="search" placeholder="Protokol no, hasta, blok, servis ara…">
         <select id="filtreDurum">
           <option value="">Tümü</option>
-          <option value="aktif">Takılı kateterler</option>
-          <option value="cekildi">Çekilmiş kateterler</option>
+          <option value="aktif">Takılı kateter / PCA</option>
+          <option value="pca">PCA'lı hastalar (takılı)</option>
+          <option value="cekildi">Çekilmiş / sonlanmış</option>
           <option value="tekdoz">Tek doz bloklar</option>
           <option value="uyari">Uyarı verenler</option>
         </select>
@@ -867,8 +876,7 @@ var durum = {
 
 var TOKEN_ANAHTARI = 'epiblok_token';
 
-/* Apps Script web uygulamasi adresi (Dagit -> Dagitimlari yonet -> Web uygulamasi URL'si).
- * Bu adres gizli degildir; koruma Apps Script tarafindaki kullanici girisidir. */
+/* Apps Script web uygulamasi adresi. Gizli degildir; koruma Apps Script tarafindaki kullanici girisidir. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbyXCsVgp0S6EgonXSfCLLKRwiKiCPMrOfpHKcLMkTSKnmMsjMBKHO0KVMRqqzBAzsQ/exec';
 
 /* ------------------------- yardımcılar ------------------------- */
@@ -927,7 +935,7 @@ function cagir(islem, veri, sessiz) {
     return yanit.veri;
   }).catch(function (hata) {
     if (hata && hata.name === 'AbortError') throw new Error('Sunucu yanıt vermedi. İnternet bağlantınızı kontrol edip tekrar deneyin.');
-    if (hata instanceof TypeError) throw new Error('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+    if (hata instanceof TypeError) throw new Error('Sunucuya ulaşılamadı. Sayfayı yenileyip (Cmd/Ctrl + Shift + R) tekrar deneyin.');
     throw hata;
   }).finally(function () {
     clearTimeout(zamanAsimi);
@@ -1193,7 +1201,8 @@ function panelYukle() {
 
 function ozetKartlariCiz(ozet) {
   var kartlar = [
-    { etiket: 'Takılı kateter', sayi: ozet.aktifKateter, sinif: 'ana-renk', filtre: 'aktif' },
+    { etiket: 'Takılı kateter / PCA', sayi: ozet.aktifKateter, sinif: 'ana-renk', filtre: 'aktif' },
+    { etiket: 'PCA takılı', sayi: ozet.aktifPca || 0, sinif: 'ana-renk', filtre: 'pca' },
     { etiket: 'Süresi uzayan', sayi: ozet.sureUyarisi, sinif: 'uyari-renk', filtre: 'uyari' },
     { etiket: 'Ağrısı yüksek', sayi: ozet.agriUyarisi, sinif: 'tehlike-renk', filtre: 'uyari' },
     { etiket: '24 saattir takipsiz', sayi: ozet.takipUyarisi, sinif: 'uyari-renk', filtre: 'uyari' },
@@ -1241,6 +1250,7 @@ function kayitOgesiHtml(kayit) {
   if (kayit.aktifMi) rozetler += '<span class="etiket-rozet iyi">Takılı</span>';
   else if (kayit.kateterMi) rozetler += '<span class="etiket-rozet">Çekildi</span>';
   else rozetler += '<span class="etiket-rozet ana">Tek doz</span>';
+  if (kayit.pcaMi) rozetler += '<span class="etiket-rozet ana">PCA</span>';
   if (kayit.taraf) rozetler += '<span class="etiket-rozet">' + esc(kayit.taraf) + '</span>';
   if (kayit.sureUyarisi) rozetler += '<span class="etiket-rozet uyari">Süre uzun</span>';
   if (kayit.agriUyarisi) rozetler += '<span class="etiket-rozet tehlike">VAS yüksek</span>';
@@ -1330,10 +1340,18 @@ function islemTipiDegisti() {
   }
   datalistDoldur('liste_islemAdi', adlar);
 
-  var kateter = tip.toLowerCase().indexOf('kateter') !== -1;
+  var ivPca = tip === 'IV PCA';
+  var takili = tip.toLowerCase().indexOf('kateter') !== -1 || ivPca;
   document.querySelectorAll('.kateter-alani').forEach(function (alan) {
-    alan.classList.toggle('gizli', !kateter);
+    alan.classList.toggle('gizli', !takili);
   });
+  // IV PCA'da kateter derinligi, taraf, seviye ve kilavuz anlamsiz.
+  ['alan_derinlik', 'alan_taraf', 'alan_seviye', 'alan_kilavuz'].forEach(function (kimlik) {
+    if (ivPca) el(kimlik).classList.add('gizli');
+    else if (kimlik !== 'alan_derinlik') el(kimlik).classList.remove('gizli');
+  });
+  // "PCA takildi mi?" sorusu yalnizca epidural kateterde sorulur.
+  el('alan_pca').classList.toggle('gizli', tip.toLowerCase().indexOf('epidural') === -1);
 }
 
 function kayitFormunuHazirla(kayit) {
@@ -1343,7 +1361,7 @@ function kayitFormunuHazirla(kayit) {
   el('kayitKaydetDugmesi').textContent = kayit ? 'Değişiklikleri kaydet' : 'Kaydet';
 
   var alanlar = ['islemTipi', 'islemAdi', 'taraf', 'seviye', 'kilavuz', 'kateterDerinlik',
-    'planlananGun', 'uygulamaZamani', 'uygulayan', 'ilac', 'dozVolum', 'infuzyon',
+    'planlananGun', 'pca', 'uygulamaZamani', 'uygulayan', 'ilac', 'dozVolum', 'infuzyon',
     'protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'servis', 'oda', 'tani', 'notlar'];
 
   alanlar.forEach(function (ad) {
@@ -1369,6 +1387,7 @@ function kayitGonder(olay) {
     kilavuz: el('f_kilavuz').value,
     kateterDerinlik: el('f_kateterDerinlik').value,
     planlananGun: el('f_planlananGun').value,
+    pca: el('f_pca').value,
     uygulamaZamani: el('f_uygulamaZamani').value,
     uygulayan: el('f_uygulayan').value,
     ilac: el('f_ilac').value,
@@ -1421,12 +1440,15 @@ function detayAc(kayitId) {
   }).catch(hataGoster);
 }
 
+/** Kayit IV PCA ise "PCA", degilse "Kateter". */
+function cihazAdi(kayit) { return kayit.islemTipi === 'IV PCA' ? 'PCA' : 'Kateter'; }
+
 function detayCiz(kayit, takipler) {
   var html = '';
 
   if (kayit.sureUyarisi || kayit.agriUyarisi || kayit.takipUyarisi) {
     var uyarilar = [];
-    if (kayit.sureUyarisi) uyarilar.push('Kateter ' + sureBicimle(kayit.sureSaat) + ' takılı — çekilme kararı gözden geçirilmeli.');
+    if (kayit.sureUyarisi) uyarilar.push(cihazAdi(kayit) + ' ' + sureBicimle(kayit.sureSaat) + ' takılı — çekilme kararı gözden geçirilmeli.');
     if (kayit.agriUyarisi) uyarilar.push('Son VAS değeri uyarı eşiğinin üzerinde.');
     if (kayit.takipUyarisi) uyarilar.push('Son 24 saatte VAS takibi girilmemiş.');
     html += '<div class="uyari-kutu" style="margin:0 0 14px">' + uyarilar.map(esc).join('<br>') + '</div>';
@@ -1451,6 +1473,8 @@ function detayCiz(kayit, takipler) {
     bilgiOge('İlaç', kayit.ilac) +
     bilgiOge('Doz / volüm', kayit.dozVolum) +
     bilgiOge('İnfüzyon', kayit.infuzyon) +
+    (kayit.islemTipi === 'IV PCA' || String(kayit.islemTipi).toLowerCase().indexOf('epidural') !== -1
+      ? bilgiOge('PCA', kayit.pca || 'Belirtilmemiş') : '') +
     bilgiOge('Notlar', kayit.notlar) +
   '</div>';
 
@@ -1467,7 +1491,8 @@ function detayCiz(kayit, takipler) {
   /* --- eylem düğmeleri --- */
   html += '<div class="form-alt" style="justify-content:flex-start;border:0;padding:0 0 14px;flex-wrap:wrap">' +
     '<button class="dugme birincil" data-eylem="takipEkle">+ VAS / takip ekle</button>' +
-    (kayit.aktifMi ? '<button class="dugme" data-eylem="kateterCek">Kateteri çek</button>' : '') +
+    (kayit.aktifMi ? '<button class="dugme" data-eylem="kateterCek">' +
+      (kayit.islemTipi === 'IV PCA' ? 'PCA\'yı sonlandır' : 'Kateteri çek') + '</button>' : '') +
     (kayit.kateterMi && kayit.cekilmeZamani ? '<button class="dugme sade" data-eylem="kateterGeriAl">Çekilmeyi geri al</button>' : '') +
     '<button class="dugme sade" data-eylem="duzenle">Düzenle</button>' +
     '<button class="dugme tehlikeli" data-eylem="sil">Sil</button>' +
@@ -1658,23 +1683,26 @@ function takipFormuAc(kayit) {
 /* ------------------------- kateter çekme ------------------------- */
 
 function kateterCekFormuAc(kayit) {
-  var html = '<div class="bilgi-kutu">Kateter ' + esc(sureBicimle(kayit.sureSaat)) +
+  var pca = kayit.islemTipi === 'IV PCA';
+  var html = '<div class="bilgi-kutu">' + cihazAdi(kayit) + ' ' + esc(sureBicimle(kayit.sureSaat)) +
     ' süredir takılı (' + esc(zamanBicimle(kayit.uygulamaZamani)) + ').</div>' +
     '<form id="cekForm"><div class="izgara">' +
     '<div class="alan"><label for="c_zaman">Çekilme zamanı</label>' +
       '<input id="c_zaman" type="datetime-local" value="' + esc(simdiYerel()) + '" required></div>' +
     '<div class="alan"><label for="c_ceken">Çeken kişi</label>' +
       '<input id="c_ceken" value="' + esc(durum.kullanici.adSoyad || '') + '"></div>' +
+    (pca ? '' :
     '<div class="alan"><label for="c_ucTam">Kateter ucu tam mı?</label>' +
       '<select id="c_ucTam"><option value="Evet">Evet, tam çıktı</option>' +
-      '<option value="Hayır">Hayır / şüpheli</option></select></div>' +
+      '<option value="Hayır">Hayır / şüpheli</option></select></div>') +
     '<div class="alan"><label for="c_komplikasyon">Komplikasyon</label><select id="c_komplikasyon"></select></div>' +
     '<div class="alan genis"><label for="c_not">Çekilme notu</label><textarea id="c_not" rows="2"></textarea></div>' +
   '</div>' +
   '<div class="form-alt"><button type="button" class="dugme sade" id="cekVazgec">Vazgeç</button>' +
-    '<button type="submit" class="dugme birincil">Çekildi olarak işaretle</button></div></form>';
+    '<button type="submit" class="dugme birincil">' + (pca ? 'Sonlandırıldı olarak işaretle' : 'Çekildi olarak işaretle') +
+    '</button></div></form>';
 
-  katmaniAc('Kateteri çek', html);
+  katmaniAc(pca ? 'PCA\'yı sonlandır' : 'Kateteri çek', html);
   secenekleriDoldur('c_komplikasyon', durum.listeler.komplikasyonlar);
 
   el('cekVazgec').addEventListener('click', function () { detayAc(kayit.id); });
@@ -1684,11 +1712,11 @@ function kateterCekFormuAc(kayit) {
       id: kayit.id,
       cekilmeZamani: el('c_zaman').value,
       ceken: el('c_ceken').value,
-      ucTam: el('c_ucTam').value,
+      ucTam: el('c_ucTam') ? el('c_ucTam').value : '',
       komplikasyon: el('c_komplikasyon').value,
       cekilmeNotu: el('c_not').value
     }).then(function () {
-      bildir('Kateter çekildi olarak kaydedildi.', 'basari');
+      bildir(pca ? 'PCA sonlandırıldı olarak kaydedildi.' : 'Kateter çekildi olarak kaydedildi.', 'basari');
       katmaniKapat();
       gorunumuYenile();
     }).catch(hataGoster);
@@ -1743,7 +1771,8 @@ function raporCiz(rapor) {
 
   var kartlar = [
     { etiket: 'Toplam işlem', sayi: o.toplamIslem },
-    { etiket: 'Kateter', sayi: o.kateterSayisi },
+    { etiket: 'Kateter / PCA', sayi: o.kateterSayisi },
+    { etiket: 'PCA (IV + epidural)', sayi: sayiVeya(o.pcaSayisi) },
     { etiket: 'Halen takılı', sayi: o.halenAktif },
     { etiket: 'Ort. kateter süresi', sayi: sayiVeya(o.ortalamaKateterGun, ' gün') },
     { etiket: 'Komplikasyon', sayi: sayiVeya(o.komplikasyonOrani, '%') },
