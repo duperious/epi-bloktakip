@@ -977,6 +977,15 @@ legend + * { clear: both; }
 .kayit-giren { margin: -6px 0 14px; color: var(--soluk); font-size: .92rem; }
 .kayit-giren b { color: var(--metin); font-weight: 600; }
 .oge-kisiler { font-size: .84rem; }
+.detay-alt-baslik { font-size: 1rem; margin: 4px 0 8px; }
+.diger-islemler { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.diger-islem {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  padding: 10px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--kart-alt); border: 1px solid var(--cizgi); border-left: 4px solid var(--ana); border-radius: 8px;
+}
+.diger-islem:hover { border-color: var(--ana); }
+.diger-islem span { margin-left: auto; font-size: .82rem; color: var(--soluk); }
 </style>
 </head>
 <body>
@@ -1233,7 +1242,7 @@ legend + * { clear: both; }
         <button type="button" class="hizli-cip" data-tip="Epidural kateter">Epiduraller</button>
         <button type="button" class="hizli-cip" data-tip="Perinöral kateter">Perinöral kateterler</button>
         <button type="button" class="hizli-cip" data-tip="IV PCA">IV PCA'lar</button>
-        <button type="button" class="hizli-cip" data-tip="Sinir bloğu (tek doz)">Bloklar</button>
+        <button type="button" class="hizli-cip" data-tip="Sinir bloğu">Bloklar</button>
       </div>
       <div class="filtre-kart">
         <input id="filtreArama" type="search" placeholder="Protokol no, hasta, blok, servis ara…">
@@ -1558,7 +1567,8 @@ var YEDEK_LISTELER = {
   blokGruplari: [
     { grup: 'Üst ekstremite', bloklar: ['Aksiller', 'İnfraklaviküler', 'Superior trunk', 'İnterskalen', 'Supraklaviküler', 'SPENG', 'Servikal pleksus', 'Klavipektoral'] },
     { grup: 'Alt ekstremite', bloklar: ['Femoral', 'Popliteal', 'Anterior siyatik', 'Addüktör kanal', 'Suprainguinal fasya iliaka', 'PENG', 'Sakral pleksus', 'Lomber pleksus'] },
-    { grup: 'Gövde blokları', bloklar: ['EXORA', 'Serratus', 'RIB', 'PIFB', 'TAP', 'Rektus kılıf', 'RIPB', 'ESP', 'Paravertebral', 'QLB', 'PECS 1-2', 'İnterkostal'] }
+    { grup: 'Gövde blokları', bloklar: ['EXORA', 'Serratus', 'RIB', 'PIFB', 'TAP', 'Rektus kılıf', 'RIPB', 'ESP', 'Paravertebral', 'QLB', 'PECS 1-2', 'İnterkostal'] },
+    { grup: 'Baş ve boyun', bloklar: ['Süperior laringeal sinir'] }
   ]
 };
 
@@ -1756,7 +1766,7 @@ function panelCiz(veri) {
 }
 
 var TUR_KISA = { 'Epidural kateter': 'Epidural', 'Perinöral kateter': 'Perinöral', 'IV PCA': 'IV PCA',
-  'Sinir bloğu (tek doz)': 'Blok', 'Diğer': 'Diğer' };
+  'Sinir bloğu': 'Blok', 'Diğer': 'Diğer' };
 function turKisa(kayit) { return TUR_KISA[kayit.islemTipi] || kayit.islemTipi || '—'; }
 
 /** Takılı kateter ve PCA'lar: PCA rafı gibi küçük kutular (tür, ad, gün, servis). */
@@ -1933,7 +1943,7 @@ function kayitOgesiHtml(kayit) {
   }
 
   var rozetler = '';
-  var tekDozBlok = kayit.islemTipi === 'Sinir bloğu (tek doz)';
+  var tekDozBlok = kayit.islemTipi === 'Sinir bloğu';
   if (tekDozBlok) rozetler += '<span class="etiket-rozet ana">Blok</span>';
   if (kayit.aktifMi) rozetler += '<span class="etiket-rozet iyi">Takılı</span>';
   else if (kayit.izlenirMi) rozetler += '<span class="etiket-rozet">' + (kayit.kateterMi ? 'Çekildi' : 'PCA bitti') + '</span>';
@@ -2074,9 +2084,9 @@ function formListeleriniDoldur() {
 function islemTipiDegisti() {
   var tip = el('f_islemTipi').value;
   var adlar = (durum.listeler.islemAdlari || {})[tip] || [];
-  if (tip === 'Perinöral kateter' || tip === 'Sinir bloğu (tek doz)') {
+  if (tip === 'Perinöral kateter' || tip === 'Sinir bloğu') {
     // Kateter ve tek doz listeleri büyük ölçüde örtüşür; ikisini de öner.
-    var digeri = (durum.listeler.islemAdlari || {})['Sinir bloğu (tek doz)'] || [];
+    var digeri = (durum.listeler.islemAdlari || {})['Sinir bloğu'] || [];
     adlar = adlar.concat(digeri.filter(function (a) { return adlar.indexOf(a) === -1; }));
   }
   datalistDoldur('liste_islemAdi', adlar);
@@ -2115,7 +2125,7 @@ function islemTipiDegisti() {
   el('alan_uygulayan2').classList.toggle('gizli', blokModu);
   el('f_uygulayan').required = !blokModu;
 
-  var tekDoz = tip === 'Sinir bloğu (tek doz)';
+  var tekDoz = tip === 'Sinir bloğu';
   var perinoral = tip === 'Perinöral kateter';
   // Blokta seviye / giriş aralığı sorulmaz.
   if (tekDoz) el('alan_seviye').classList.add('gizli');
@@ -2145,7 +2155,7 @@ function islemTipiDegisti() {
 /** İşlem tipine göre işlem adının nasıl girileceği. */
 function islemAdiModu(tip) {
   if (String(tip).toLowerCase().indexOf('epidural') !== -1) return 'epidural';
-  if (tip === 'Sinir bloğu (tek doz)' || tip === 'Perinöral kateter') return 'blok';
+  if (tip === 'Sinir bloğu' || tip === 'Perinöral kateter') return 'blok';
   return 'serbest';
 }
 
@@ -2482,15 +2492,53 @@ function kayitGonder(olay) {
     return;
   }
   el('kayitKaydetDugmesi').disabled = true;
+  var hasta = hastaBilgisiAl(veri);
   yazmaCagir('kayitKaydet', veri).then(function (sonuc) {
     el('kayitKaydetDugmesi').disabled = false;
     bildir(sonuc.yeni ? 'Kayıt eklendi.' : 'Kayıt güncellendi.', 'basari');
     kayitFormunuHazirla(null);
     gorunumDegistir('panel');
+    if (sonuc.yeni) baskaIslemSor(hasta, veri);
   }).catch(function (hata) {
     el('kayitKaydetDugmesi').disabled = false;
     hataGoster(hata);
   });
+}
+
+/* -------------------- aynı hastaya başka işlem -------------------- */
+
+var HASTA_ALANLARI = ['protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'servis', 'oda', 'tani'];
+
+function hastaBilgisiAl(kaynak) {
+  var h = {};
+  HASTA_ALANLARI.forEach(function (ad) { h[ad] = kaynak[ad] || ''; });
+  return h;
+}
+
+/** Yeni kayıt formunu açar ve hasta bilgilerini doldurur (çoklu travma, epidural + blok vb.). */
+function ayniHastayaIslemEkle(hasta) {
+  katmaniKapat();
+  gorunumDegistir('yeni');
+  kayitFormunuHazirla(null);
+  HASTA_ALANLARI.forEach(function (ad) {
+    var eleman = el('f_' + ad);
+    if (eleman && hasta[ad] !== undefined) eleman.value = hasta[ad];
+  });
+  el('f_islemTipi').focus();
+  bildir('Hasta bilgileri dolduruldu. Yeni işlemin tipini seçin.', 'bilgi');
+}
+
+/** Kayıttan sonra: aynı hastaya ikinci bir işlem yapıldıysa hemen eklemeyi önerir. */
+function baskaIslemSor(hasta, veri) {
+  if (!hasta.protokolNo && !hasta.hastaAdi) return;
+  var kimlik = [hasta.protokolNo ? 'No ' + hasta.protokolNo : '', hasta.hastaAdi].filter(Boolean).join(' · ');
+  katmaniAc('Kayıt eklendi',
+    '<p class="uyari-giris">' + esc(veri.islemAdi) + ' kaydedildi (' + esc(kimlik) + ').<br>' +
+    'Bu hastaya başka bir işlem de yapıldıysa (ör. bacağa epidural, kola perinöral kateter) hasta bilgileri dolu olarak ekleyebilirsiniz.</p>' +
+    '<div class="form-alt"><button type="button" class="dugme sade" id="baskaYok">Hayır, kapat</button>' +
+    '<button type="button" class="dugme birincil" id="baskaVar">Bu hastaya başka işlem ekle</button></div>');
+  el('baskaYok').addEventListener('click', katmaniKapat);
+  el('baskaVar').addEventListener('click', function () { ayniHastayaIslemEkle(hasta); });
 }
 
 /* ------------------------- detay katmanı ------------------------- */
@@ -2514,7 +2562,7 @@ function bilgiOge(etiket, deger) {
 
 function detayAc(kayitId) {
   cagir('kayitDetay', { id: kayitId }).then(function (veri) {
-    detayCiz(veri.kayit, veri.takipler);
+    detayCiz(veri.kayit, veri.takipler, veri.digerIslemler || []);
   }).catch(hataGoster);
 }
 
@@ -2542,7 +2590,8 @@ function blokDetayMetni(metin) {
 /** Kayit IV PCA ise "PCA", degilse "Kateter". */
 function cihazAdi(kayit) { return (kayit.islemTipi === 'IV PCA' || !kayit.kateterMi) ? 'PCA' : 'Kateter'; }
 
-function detayCiz(kayit, takipler) {
+function detayCiz(kayit, takipler, digerIslemler) {
+  digerIslemler = digerIslemler || [];
   var html = '';
   var kayitSahibi = duzenleyebilirMi(kayit.olusturan);
 
@@ -2600,9 +2649,20 @@ function detayCiz(kayit, takipler) {
     (kayit.aktifMi ? '<button class="dugme" data-eylem="kateterCek">' +
       (kayit.kateterMi && kayit.islemTipi !== 'IV PCA' ? 'Kateteri çek' : 'PCA\'yı sonlandır') + '</button>' : '') +
     (kayit.izlenirMi && kayit.cekilmeZamani && kayitSahibi ? '<button class="dugme sade" data-eylem="kateterGeriAl">Çekilmeyi geri al</button>' : '') +
+    '<button class="dugme sade" data-eylem="ayniHasta">+ Bu hastaya başka işlem</button>' +
     (kayitSahibi ? '<button class="dugme sade" data-eylem="duzenle">Düzenle</button>' +
       '<button class="dugme tehlikeli" data-eylem="sil">Sil</button>' : '') +
   '</div>';
+
+  /* --- aynı hastadaki diğer işlemler --- */
+  if (digerIslemler.length) {
+    html += '<h3 class="detay-alt-baslik">Bu hastadaki diğer işlemler</h3><div class="diger-islemler">' +
+      digerIslemler.map(function (d) {
+        return '<button type="button" class="diger-islem" data-digerid="' + esc(d.id) + '">' +
+          '<b>' + esc(turKisa(d)) + '</b> ' + esc(d.islemAdi) + (d.taraf && !epiduralKaydi(d) ? ' (' + esc(d.taraf) + ')' : '') +
+          '<span>' + esc(zamanBicimle(d.uygulamaZamani)) + (d.aktifMi ? ' · takılı' : '') + '</span></button>';
+      }).join('') + '</div>';
+  }
 
   /* --- VAS grafiği ve tablosu --- */
   if (takipler.length) {
@@ -2641,7 +2701,11 @@ function detayCiz(kayit, takipler) {
       if (eylem === 'kateterGeriAl') kateterGeriAl(kayit);
       if (eylem === 'duzenle') { katmaniKapat(); gorunumDegistir('yeni'); kayitFormunuHazirla(kayit); }
       if (eylem === 'sil') kayitSil(kayit);
+      if (eylem === 'ayniHasta') ayniHastayaIslemEkle(hastaBilgisiAl(kayit));
     });
+  });
+  icerik.querySelectorAll('[data-digerid]').forEach(function (dugme) {
+    dugme.addEventListener('click', function () { detayAc(dugme.dataset.digerid); });
   });
   icerik.querySelectorAll('[data-takipduzenle]').forEach(function (dugme) {
     dugme.addEventListener('click', function () {
