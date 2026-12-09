@@ -965,6 +965,9 @@ legend + * { clear: both; }
   .takili-kutu { padding: 8px 8px 9px; min-height: 92px; }
   .form-alt .dugme { flex: 1 1 auto; }
 }
+.kayit-giren { margin: -6px 0 14px; color: var(--soluk); font-size: .92rem; }
+.kayit-giren b { color: var(--metin); font-weight: 600; }
+.oge-kisiler { font-size: .84rem; }
 </style>
 </head>
 <body>
@@ -1067,6 +1070,7 @@ legend + * { clear: both; }
       <form id="kayitFormu" class="form-kart">
         <input type="hidden" id="kayitId">
         <h2 id="kayitFormBasligi">Yeni işlem kaydı</h2>
+        <p class="kayit-giren">Kaydı giren: <b id="kayitGiren">—</b></p>
 
         <fieldset>
           <legend>İşlem</legend>
@@ -1125,11 +1129,11 @@ legend + * { clear: both; }
               <input id="f_uygulamaZamani" type="datetime-local" required>
             </div>
             <div class="alan" id="alan_uygulayan">
-              <label for="f_uygulayan">Uygulayan hekim *</label>
+              <label for="f_uygulayan">İşlemi yapan hekim *</label>
               <select id="f_uygulayan" required></select>
             </div>
             <div class="alan" id="alan_uygulayan2">
-              <label for="f_uygulayan2">2. uygulayan hekim <span class="ipucu">(isteğe bağlı)</span></label>
+              <label for="f_uygulayan2">2. yapan hekim <span class="ipucu">(isteğe bağlı)</span></label>
               <select id="f_uygulayan2"></select>
             </div>
           </div>
@@ -1950,8 +1954,9 @@ function kayitOgesiHtml(kayit) {
     '<div class="oge-govde">' +
       '<div class="oge-baslik">' + esc(kayit.islemAdi) + rozetler + '</div>' +
       '<div class="oge-satir">' + esc(kimlik) + (yer ? ' · ' + esc(yer) : '') + '</div>' +
-      '<div class="oge-satir">' + esc(zamanBicimle(kayit.uygulamaZamani)) +
-        (kayit.uygulayan ? ' · ' + esc(kayit.uygulayan) : '') + esc(vasSatiri) + '</div>' +
+      '<div class="oge-satir">' + esc(zamanBicimle(kayit.uygulamaZamani)) + esc(vasSatiri) + '</div>' +
+      '<div class="oge-satir oge-kisiler">Yapan: ' + esc(kayit.uygulayan || '—') +
+        ' · Giren: ' + esc(kayit.olusturanAd || kayit.olusturan || '—') + '</div>' +
       (kayit.aktifMi ? kateterCetveli(kayit) : '') +
     '</div>' +
     '<div class="oge-sag">' + sag + '</div>' +
@@ -2216,7 +2221,8 @@ function blokSatiriEkle(bilgi) {
   }
   // Taraf ve yapan: kayıttan gelir; yoksa bir önceki bloktan, ilk blokta oturumdaki hekim.
   var oncekiTaraf = onceki ? onceki.querySelector('.blok-taraf').value : '';
-  var oncekiYapan = onceki ? onceki.querySelector('.blok-yapan').value : durum.kullanici.adSoyad;
+  // İlk blokta yapan boş gelir ve seçilmelidir; kaydı giren otomatik ayrı tutulur.
+  var oncekiYapan = onceki ? onceki.querySelector('.blok-yapan').value : '';
   secimiKoru(satir.querySelector('.blok-taraf'), bilgi.taraf || oncekiTaraf, true);
   secimiKoru(satir.querySelector('.blok-yapan'), bilgi.uygulayan || oncekiYapan, !bilgi.uygulayan);
 
@@ -2397,8 +2403,11 @@ function kayitFormunuHazirla(kayit) {
   if (!kayit) {
     el('f_uygulamaZamani').value = simdiYerel();
     el('f_uygulayan').value = '';
-    secimiKoru('f_uygulayan', durum.kullanici.adSoyad, true);
   }
+  // Kaydı giren: yeni kayıtta oturumdaki kişi, düzenlemede ilk giren; değiştirilemez.
+  el('kayitGiren').textContent = kayit
+    ? (kayit.olusturanAd || kayit.olusturan || '—') + (kayit.olusturmaZamani ? ', ' + zamanBicimle(kayit.olusturmaZamani) : '')
+    : (durum.kullanici.adSoyad || durum.kullanici.kullaniciAdi);
   if (kayit) {
     var uygulayanlar = String(kayit.uygulayan || '').split(' + ');
     secimiKoru('f_uygulayan', uygulayanlar[0]);
@@ -2545,6 +2554,8 @@ function detayCiz(kayit, takipler) {
     bilgiOge('Kateter derinliği', kayit.kateterDerinlik) +
     bilgiOge('Uygulama', zamanBicimle(kayit.uygulamaZamani)) +
     bilgiOge('Uygulayan', kayit.uygulayan) +
+    bilgiOge('Kaydı giren', (kayit.olusturanAd || kayit.olusturan || '—') +
+      (kayit.olusturmaZamani ? ', ' + zamanBicimle(kayit.olusturmaZamani) : '')) +
     bilgiOge('Bloklar', blokDetayMetni(kayit.blokDetay)) +
     (kayit.izlenirMi ? bilgiOge('Süre', sureBicimle(kayit.sureSaat)) : '') +
     (kayit.planlananGun ? bilgiOge('Planlanan', kayit.planlananGun + ' gün') : '') +
