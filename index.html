@@ -1779,7 +1779,7 @@ function takiliKutulariCiz(liste) {
       k.uzunSureOnaylayan ? 'Uzun kalması onaylı (' + k.uzunSureOnaylayan + ')' : ''].filter(Boolean).join(', ');
     return '<button type="button" class="' + sinif + '" data-id="' + esc(k.id) + '" title="' + esc(aciklama) + '" aria-label="' + esc(aciklama) + '">' +
       '<span class="tk-tur">' + esc(tur) + '</span>' +
-      '<span class="tk-hasta">' + esc(k.hastaAdi || (k.protokolNo ? 'No ' + k.protokolNo : 'İsimsiz')) + '</span>' +
+      '<span class="tk-hasta">' + esc(k.tani || 'Ameliyat girilmemiş') + '</span>' +
       '<span class="tk-ad">' + esc(ad || '\u00a0') + '</span>' +
       '<span class="tk-gun"><span class="tk-rakam">' + gun + '</span>. gün' +
         (k.uzunSureOnaylayan ? '<span class="tk-onay" aria-hidden="true">✓</span>' : '') + pca + '</span>' +
