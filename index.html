@@ -1151,7 +1151,7 @@ legend + * { clear: both; }
               <select id="f_uygulayan" required></select>
             </div>
             <div class="alan" id="alan_uygulayan2">
-              <label for="f_uygulayan2">2. yapan hekim <span class="ipucu">(isteğe bağlı)</span></label>
+              <label for="f_uygulayan2">Yardımcı hekim <span class="ipucu">(isteğe bağlı, raporda yapan sayılmaz)</span></label>
               <select id="f_uygulayan2"></select>
             </div>
           </div>
@@ -1975,7 +1975,8 @@ function kayitOgesiHtml(kayit) {
       '<div class="oge-baslik">' + esc(kayit.islemAdi) + rozetler + '</div>' +
       '<div class="oge-satir">' + esc(kimlik) + (yer ? ' · ' + esc(yer) : '') + '</div>' +
       '<div class="oge-satir">' + esc(zamanBicimle(kayit.uygulamaZamani)) + esc(vasSatiri) + '</div>' +
-      '<div class="oge-satir oge-kisiler">Yapan: ' + esc(kayit.uygulayan || '—') +
+      '<div class="oge-satir oge-kisiler">Yapan: ' + esc(yapanVeYardimci(kayit).yapan || '—') +
+        (yapanVeYardimci(kayit).yardimci ? ' · Yardımcı: ' + esc(yapanVeYardimci(kayit).yardimci) : '') +
         ' · Sistem Girişi: ' + esc(kayit.olusturanAd || kayit.olusturan || '—') + '</div>' +
       (kayit.aktifMi ? kateterCetveli(kayit) : '') +
     '</div>' +
@@ -2001,6 +2002,15 @@ function kateterCetveli(kayit) {
 }
 
 /** Epidural kayıtlarda taraf her zaman orta hat; ayrıca gösterilmez. */
+/**
+ * Bloklu kayıtta "A + B" her bloğun kendi yapanıdır; diğerlerinde 1. kişi yapan, 2. kişi yardımcıdır.
+ */
+function yapanVeYardimci(kayit) {
+  var kisiler = String(kayit.uygulayan || '').split(' + ').filter(Boolean);
+  if (islemAdiModu(kayit.islemTipi) === 'blok') return { yapan: kisiler.join(' + '), yardimci: '' };
+  return { yapan: kisiler[0] || '', yardimci: kisiler.slice(1).join(' + ') };
+}
+
 function epiduralKaydi(kayit) { return String(kayit.islemTipi || '').toLowerCase().indexOf('epidural') !== -1; }
 
 function listeCiz(hedefId, kayitlar, bosMesaj) {
@@ -2612,7 +2622,8 @@ function detayCiz(kayit, takipler, digerIslemler) {
     bilgiOge('Kılavuzluk', kayit.kilavuz) +
     bilgiOge('Kateter derinliği', kayit.kateterDerinlik) +
     bilgiOge('Uygulama', zamanBicimle(kayit.uygulamaZamani)) +
-    bilgiOge('Uygulayan', kayit.uygulayan) +
+    bilgiOge('Yapan', yapanVeYardimci(kayit).yapan) +
+    (yapanVeYardimci(kayit).yardimci ? bilgiOge('Yardımcı', yapanVeYardimci(kayit).yardimci) : '') +
     bilgiOge('Sistem Girişi', (kayit.olusturanAd || kayit.olusturan || '—') +
       (kayit.olusturmaZamani ? ', ' + zamanBicimle(kayit.olusturmaZamani) : '')) +
     bilgiOge('Bloklar', blokDetayMetni(kayit.blokDetay)) +
