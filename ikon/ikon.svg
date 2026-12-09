@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="z" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f7ea6"/><stop offset="1" stop-color="#12566f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#z)"/>
+  <g transform="translate(-20 0)">
+  <!-- kateter: logodaki egri, 24'luk koordinattan buyutuldu -->
+  <g transform="translate(64 56) scale(16)" fill="none" stroke="#ffffff" stroke-linecap="round">
+    <path d="M12 2.5c-3 0-5 2-5 4.6 0 2 1.2 3.4 2.4 4.7.9 1 1.6 1.9 1.6 3.2v3.2" stroke-width="1.55"/>
+    <path d="M10.4 14.9h2.2M10.4 16.7h2.2" stroke="#bfe3d0" stroke-width=".8"/>
+    <path d="M14.5 4.5h5M17 2v5" stroke-width="1.55"/>
+  </g>
+  <circle cx="240" cy="368" r="34" fill="#ffffff"/>
+  <circle cx="240" cy="368" r="14" fill="#237350"/>
+  </g>
+</svg>
