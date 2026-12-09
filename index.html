@@ -1926,6 +1926,7 @@ function kayitOgesiHtml(kayit) {
   else if (!tekDozBlok) rozetler += '<span class="etiket-rozet ana">Blok</span>';
   if (kayit.pcaMi) rozetler += '<span class="etiket-rozet ana">PCA' + (kayit.pcaCihaz ? ' ' + esc(kayit.pcaCihaz) : '') + '</span>';
   if (kayit.taraf && !epiduralKaydi(kayit)) rozetler += '<span class="etiket-rozet">' + esc(kayit.taraf) + '</span>';
+  if (kayit.blokSayisi > 1) rozetler += '<span class="etiket-rozet ana">' + kayit.blokSayisi + ' blok</span>';
   if (kayit.sureUyarisi) rozetler += '<span class="etiket-rozet uyari">Süre uzun</span>';
   if (kayit.agriUyarisi) rozetler += '<span class="etiket-rozet tehlike">VAS yüksek</span>';
   if (kayit.takipUyarisi) rozetler += '<span class="etiket-rozet uyari">Takip yok</span>';
@@ -2538,6 +2539,7 @@ function detayCiz(kayit, takipler) {
     bilgiOge('İşlem', kayit.islemAdi) +
     bilgiOge('Tip', kayit.islemTipi) +
     (epiduralKaydi(kayit) ? '' : bilgiOge('Taraf', kayit.taraf)) +
+    (kayit.blokSayisi > 1 ? bilgiOge('Blok sayısı', kayit.blokSayisi + ' (bilateral bloklar çift sayılır)') : '') +
     bilgiOge('Seviye', kayit.seviye) +
     bilgiOge('Kılavuzluk', kayit.kilavuz) +
     bilgiOge('Kateter derinliği', kayit.kateterDerinlik) +
@@ -2944,6 +2946,8 @@ function raporCiz(rapor) {
 
   var kartlar = [
     { etiket: 'Toplam işlem', sayi: o.toplamIslem },
+    { etiket: 'Toplam blok (bilateral ×2)', sayi: sayiVeya(o.blokSayisi) },
+    { etiket: 'Bilateral blok', sayi: sayiVeya(o.bilateralBlok) },
     { etiket: 'Kateter / PCA', sayi: o.kateterSayisi },
     { etiket: 'PCA toplam', sayi: sayiVeya(o.pcaSayisi) },
     { etiket: 'Tek başına IV PCA', sayi: sayiVeya(o.pcaTekBasina) },
