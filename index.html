@@ -1008,6 +1008,8 @@ legend + * { clear: both; }
 .bina-ad { font-weight: 700; font-size: .86rem; line-height: 1.2; flex: 1 1 100%; min-height: 2.4em; }
 .bina-sayi { font-family: var(--rakam); font-size: 1.7rem; font-weight: 700; line-height: 1; }
 .bina-sutun.onde .bina-sayi { color: var(--ana); }
+.bina-sayi small { font-family: var(--yazi); font-size: .72rem; font-weight: 600; margin-left: 3px; color: var(--soluk); }
+.bina-alt { flex: 1 1 100%; font-size: .74rem; color: var(--soluk); }
 .bina-onde {
   font-size: .7rem; font-weight: 700; color: var(--ana);
   background: var(--ana-soluk); border-radius: 5px; padding: 1px 6px;
@@ -1811,7 +1813,7 @@ function panelCiz(veri) {
     ozetKartlariCiz(veri.ozet);
 
     el('aktifSayaci').textContent = veri.aktifKateterler.length;
-    el('bugunSayaci').textContent = veri.bugunkuler.length;
+    el('bugunSayaci').textContent = veri.bugunkuler.length + ' işlem (' + hastaSayisi(veri.bugunkuler) + ' hasta)';
 
     takiliKutulariCiz(veri.aktifKateterler);
     binaYarisiCiz(veri.bugunkuler);
@@ -1828,6 +1830,17 @@ var VARSAYILAN_BINALAR = [
   { ad: 'KVC binası', servisler: ['Kalp ve Damar Cerrahisi'] }
 ];
 function binalar() { return (durum.listeler && durum.listeler.binalar) || VARSAYILAN_BINALAR; }
+
+/** Farklı protokol numarası sayısı (protokolsüz kayıt ayrı hasta sayılır). */
+function blokToplam(liste) {
+  return (liste || []).reduce(function (t, k) { return t + (Number(k.blokSayisi) || 0); }, 0);
+}
+
+function hastaSayisi(liste) {
+  var kume = {};
+  (liste || []).forEach(function (k) { kume[String(k.protokolNo || '').trim() || 'kayit-' + k.id] = true; });
+  return Object.keys(kume).length;
+}
 
 /** Bugünkü işlemler: bina bina sütunlar; en çok işlem yapan bina öne çıkar. */
 function binaYarisiCiz(liste) {
@@ -1846,8 +1859,10 @@ function binaYarisiCiz(liste) {
     var onde = lider && g.kayitlar.length === enCok;
     return '<section class="bina-sutun' + (onde ? ' onde' : '') + '" aria-label="' + esc(g.ad) + '">' +
       '<header class="bina-baslik"><span class="bina-ad">' + esc(g.ad) + '</span>' +
-        '<span class="bina-sayi">' + g.kayitlar.length + '</span>' +
-        (onde ? '<span class="bina-onde">Önde</span>' : '') + '</header>' +
+        '<span class="bina-sayi">' + g.kayitlar.length + '<small>işlem</small></span>' +
+        (onde ? '<span class="bina-onde">Önde</span>' : '') +
+        '<span class="bina-alt">' + hastaSayisi(g.kayitlar) + ' hasta' +
+          (blokToplam(g.kayitlar) ? ' · ' + blokToplam(g.kayitlar) + ' blok' : '') + '</span></header>' +
       (g.kayitlar.length ? g.kayitlar.map(function (k) {
         return '<button type="button" class="bina-oge" data-id="' + esc(k.id) + '">' +
           '<span class="bo-ad">' + esc(k.islemAdi || turKisa(k)) + '</span>' +
