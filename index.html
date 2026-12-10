@@ -809,14 +809,15 @@ legend + * { clear: both; }
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  height: 132px;
+  height: 176px;
   background: var(--kart);
   border: 1px solid var(--cizgi);
   border-radius: var(--yuvarlak);
   padding: 14px 14px 10px;
 }
 .haftalik-sutun { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
-.haftalik-cubuk { width: 100%; max-width: 38px; background: var(--ana); border-radius: 3px 3px 0 0; min-height: 3px; }
+.haftalik-iz { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.haftalik-cubuk { flex: none; width: 100%; max-width: 38px; background: var(--ana); border-radius: 3px 3px 0 0; min-height: 3px; }
 .haftalik-sutun:last-child .haftalik-cubuk { background: var(--iyi); }
 .haftalik-etiket { font-size: .76rem; color: var(--soluk); }
 .haftalik-sayi { font-size: .84rem; font-weight: 700; }
@@ -1039,6 +1040,7 @@ legend + * { clear: both; }
 .ozet-ad { font-weight: 600; margin-bottom: 4px; }
 .cubuk-yol.ince { height: 5px; }
 .ozet-not { font-size: .8rem; color: var(--soluk); margin: 10px 0 0; line-height: 1.45; }
+.haftalik-etiket small { display: block; font-family: var(--yazi); font-size: .66rem; color: var(--soluk); margin-top: 1px; }
 </style>
 </head>
 <body>
@@ -1131,7 +1133,7 @@ legend + * { clear: both; }
       </div>
 
       <div class="bolum">
-        <div class="bolum-baslik"><h2>Son 7 gün</h2></div>
+        <div class="bolum-baslik"><h2>Son 7 gün</h2><span class="rozet">işlem sayısı</span></div>
         <div id="haftalikGrafik" class="haftalik"></div>
       </div>
     </section>
@@ -2060,10 +2062,11 @@ function haftalikCiz(haftalik) {
   var enBuyuk = Math.max.apply(null, haftalik.map(function (g) { return g.sayi; }).concat([1]));
   el('haftalikGrafik').innerHTML = haftalik.map(function (g) {
     var yuzde = Math.round((g.sayi / enBuyuk) * 100);
-    return '<div class="haftalik-sutun">' +
-      '<div class="haftalik-sayi">' + esc(g.sayi) + '</div>' +
-      '<div class="haftalik-cubuk" style="height:' + yuzde + '%"></div>' +
-      '<div class="haftalik-etiket">' + esc(g.etiket) + '</div></div>';
+    return '<div class="haftalik-sutun"><div class="haftalik-iz">' +
+      '<div class="haftalik-sayi" title="' + esc(g.sayi + ' işlem' + (g.hasta !== undefined ? ', ' + g.hasta + ' hastada' : '')) + '">' + esc(g.sayi) + '</div>' +
+      '<div class="haftalik-cubuk" style="height:calc((100% - 22px) * ' + (yuzde / 100) + ')"></div></div>' +
+      '<div class="haftalik-etiket">' + esc(g.etiket) +
+        (g.hasta !== undefined && g.sayi ? '<small>' + esc(g.hasta) + ' hasta</small>' : '') + '</div></div>';
   }).join('');
 }
 
