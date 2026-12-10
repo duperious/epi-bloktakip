@@ -991,6 +991,47 @@ legend + * { clear: both; }
 }
 .diger-islem:hover { border-color: var(--ana); }
 .diger-islem span { margin-left: auto; font-size: .82rem; color: var(--soluk); }
+
+/* ================= Bugünkü işlemler: bina yarışı ================= */
+.bina-yarisi {
+  display: grid;
+  grid-template-columns: repeat(var(--sutun, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+.bina-sutun {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--kart-alt);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yuvarlak);
+}
+.bina-sutun.onde { border-color: var(--ana); box-shadow: inset 0 3px 0 var(--ana); }
+.bina-baslik { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px; }
+.bina-ad { font-weight: 700; font-size: .86rem; line-height: 1.2; flex: 1 1 100%; min-height: 2.4em; }
+.bina-sayi { font-family: var(--rakam); font-size: 1.7rem; font-weight: 700; line-height: 1; }
+.bina-sutun.onde .bina-sayi { color: var(--ana); }
+.bina-onde {
+  font-size: .7rem; font-weight: 700; color: var(--ana);
+  background: var(--ana-soluk); border-radius: 5px; padding: 1px 6px;
+}
+.bina-oge {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+  padding: 7px 8px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--kart); border: 1px solid var(--cizgi); border-radius: 7px;
+}
+.bina-oge:hover { border-color: var(--ana); }
+.bina-oge:focus-visible { outline: 3px solid var(--ana); outline-offset: 2px; }
+.bo-ad { font-weight: 600; font-size: .8rem; line-height: 1.2; overflow-wrap: anywhere; }
+.bo-alt { font-size: .7rem; color: var(--soluk); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bina-bos { font-size: .76rem; color: var(--soluk); padding: 4px 0; }
+@media (max-width: 420px) {
+  .bina-yarisi { gap: 5px; }
+  .bina-sutun { padding: 8px 6px; }
+  .bina-ad { font-size: .76rem; }
+}
 </style>
 </head>
 <body>
@@ -1079,7 +1120,7 @@ legend + * { clear: both; }
           <h2>Bugün yapılan işlemler</h2>
           <span class="rozet" id="bugunSayaci">0</span>
         </div>
-        <div id="bugunListesi" class="liste"></div>
+        <div id="bugunListesi" class="bina-yarisi"></div>
       </div>
 
       <div class="bolum">
@@ -1219,7 +1260,11 @@ legend + * { clear: both; }
               </select>
             </div>
             <div class="alan">
-              <label for="f_servis">Gideceği servis / YB *</label>
+              <label for="f_geldigiServis">Geldiği servis *</label>
+              <select id="f_geldigiServis" required></select>
+            </div>
+            <div class="alan">
+              <label for="f_servis">Gideceği yer *</label>
               <select id="f_servis" required></select>
             </div>
             <div class="alan dar">
@@ -1264,6 +1309,8 @@ legend + * { clear: both; }
           <option value="uyari">Uyarı verenler</option>
         </select>
         <select id="filtreTip"><option value="">Tüm işlem tipleri</option></select>
+        <select id="filtreBina"><option value="">Tüm binalar</option></select>
+        <select id="filtreBrans"><option value="">Tüm branşlar</option></select>
         <input id="filtreBaslangic" type="date" title="Başlangıç tarihi">
         <input id="filtreBitis" type="date" title="Bitiş tarihi">
         <button class="dugme sade" id="filtreSifirla">Sıfırla</button>
@@ -1640,14 +1687,15 @@ function olaylariBagla() {
   el('formTemizle').addEventListener('click', function () { kayitFormunuHazirla(null); });
   el('f_islemTipi').addEventListener('change', islemTipiDegisti);
   el('f_pca').addEventListener('change', pcaAlaniniGuncelle);
+  el('f_geldigiServis').addEventListener('change', function () { gidecegiSecenekleriniKur(); });
   el('ilac8210').addEventListener('click', ilac8210Uygula);
 
-  ['filtreArama', 'filtreDurum', 'filtreTip', 'filtreBaslangic', 'filtreBitis'].forEach(function (kimlik) {
+  ['filtreArama', 'filtreDurum', 'filtreTip', 'filtreBina', 'filtreBrans', 'filtreBaslangic', 'filtreBitis'].forEach(function (kimlik) {
     var eleman = el(kimlik);
     eleman.addEventListener(kimlik === 'filtreArama' ? 'input' : 'change', geciktirilmisListele);
   });
   el('filtreSifirla').addEventListener('click', function () {
-    ['filtreArama', 'filtreDurum', 'filtreTip', 'filtreBaslangic', 'filtreBitis'].forEach(function (k) { el(k).value = ''; });
+    ['filtreArama', 'filtreDurum', 'filtreTip', 'filtreBina', 'filtreBrans', 'filtreBaslangic', 'filtreBitis'].forEach(function (k) { el(k).value = ''; });
     kayitlariYukle();
   });
   el('csvIndir').addEventListener('click', csvIndir);
@@ -1768,13 +1816,71 @@ function panelCiz(veri) {
     el('bugunSayaci').textContent = veri.bugunkuler.length;
 
     takiliKutulariCiz(veri.aktifKateterler);
-    listeCiz('bugunListesi', veri.bugunkuler,
-      'Bugün henüz işlem kaydedilmedi.');
+    binaYarisiCiz(veri.bugunkuler);
 
     haftalikCiz(veri.haftalik);
     pcaCihazlariCiz(veri.pcaCihazlari || []);
     uzunSureUyarisiniGoster(veri.aktifKateterler);
   })();
+}
+
+var VARSAYILAN_BINALAR = [
+  { ad: 'Ana bina', servisler: ['Ortopedi', 'Genel Cerrahi', 'Üroloji', 'Göğüs Cerrahisi', 'Plastik Cerrahi', 'Beyin Cerrahisi', 'KBB'] },
+  { ad: 'Kadın doğum binası', servisler: ['Kadın Hastalıkları ve Doğum', 'Çocuk Cerrahisi'] },
+  { ad: 'KVC binası', servisler: ['Kalp ve Damar Cerrahisi'] }
+];
+function binalar() { return (durum.listeler && durum.listeler.binalar) || VARSAYILAN_BINALAR; }
+
+/** Bugünkü işlemler: bina bina sütunlar; en çok işlem yapan bina öne çıkar. */
+function binaYarisiCiz(liste) {
+  liste = liste || [];
+  var gruplar = binalar().map(function (b) { return { ad: b.ad, kayitlar: [] }; });
+  var diger = { ad: 'Diğer', kayitlar: [] };
+  liste.forEach(function (k) {
+    var g = gruplar.filter(function (x) { return x.ad === k.bina; })[0] || diger;
+    g.kayitlar.push(k);
+  });
+  if (diger.kayitlar.length) gruplar.push(diger);
+  var enCok = Math.max.apply(null, gruplar.map(function (g) { return g.kayitlar.length; }));
+  var lider = enCok > 0 && gruplar.filter(function (g) { return g.kayitlar.length === enCok; }).length === 1;
+  el('bugunListesi').style.setProperty('--sutun', gruplar.length);
+  el('bugunListesi').innerHTML = gruplar.map(function (g) {
+    var onde = lider && g.kayitlar.length === enCok;
+    return '<section class="bina-sutun' + (onde ? ' onde' : '') + '" aria-label="' + esc(g.ad) + '">' +
+      '<header class="bina-baslik"><span class="bina-ad">' + esc(g.ad) + '</span>' +
+        '<span class="bina-sayi">' + g.kayitlar.length + '</span>' +
+        (onde ? '<span class="bina-onde">Önde</span>' : '') + '</header>' +
+      (g.kayitlar.length ? g.kayitlar.map(function (k) {
+        return '<button type="button" class="bina-oge" data-id="' + esc(k.id) + '">' +
+          '<span class="bo-ad">' + esc(k.islemAdi || turKisa(k)) + '</span>' +
+          '<span class="bo-alt">' + esc([k.geldigiServis, String(k.uygulayan || '').split(' + ')[0]].filter(Boolean).join(' · ')) + '</span>' +
+        '</button>';
+      }).join('') : '<div class="bina-bos">Henüz yok</div>') +
+    '</section>';
+  }).join('');
+  el('bugunListesi').querySelectorAll('.bina-oge').forEach(function (d) {
+    d.addEventListener('click', function () { detayAc(d.dataset.id); });
+  });
+}
+
+/** Gideceği yer: ilk seçenek "Geldiği servis (X)", sonra palyatif servis ve yoğun bakımlar. */
+function gidecegiSecenekleriniKur(korunacak) {
+  var secim = el('f_servis');
+  var onceki = korunacak !== undefined ? korunacak : secim.value;
+  var oncekiGeldigi = secim.dataset.geldigi || '';
+  var geldigi = el('f_geldigiServis').value;
+  if (onceki && onceki === oncekiGeldigi) onceki = geldigi;  // "geldiği servis" seçiliyse yeni geldiğiyle devam et
+  var ekler = (durum.listeler && durum.listeler.gidecegiEkler) || ['Palyatif servis', 'YB-1', 'YB-2', 'YB-3', 'PACU'];
+  var html = '<option value="">— Seçiniz —</option>';
+  if (geldigi) html += '<option value="' + esc(geldigi) + '">Geldiği servis (' + esc(geldigi) + ')</option>';
+  ekler.forEach(function (s) { if (s !== geldigi) html += '<option value="' + esc(s) + '">' + esc(s) + '</option>'; });
+  // Eski kayıtta listede olmayan bir yer yazılıysa kaybolmasın.
+  if (onceki && onceki !== geldigi && ekler.indexOf(onceki) === -1) {
+    html += '<option value="' + esc(onceki) + '">' + esc(onceki) + '</option>';
+  }
+  secim.innerHTML = html;
+  secim.dataset.geldigi = geldigi;
+  secim.value = onceki || '';
 }
 
 var TUR_KISA = { 'Epidural kateter': 'Epidural', 'Perinöral kateter': 'Perinöral', 'IV PCA': 'IV PCA',
@@ -2056,6 +2162,8 @@ function filtreleriTopla() {
     arama: el('filtreArama').value,
     durum: el('filtreDurum').value,
     islemTipi: el('filtreTip').value,
+    bina: el('filtreBina').value,
+    geldigiServis: el('filtreBrans').value,
     baslangic: el('filtreBaslangic').value,
     bitis: el('filtreBitis').value
   };
@@ -2099,7 +2207,12 @@ function formListeleriniDoldur() {
   datalistDoldur('liste_ilac', durum.listeler.ilaclar);
   secenekleriDoldur('f_uygulayan', durum.listeler.uygulayanlar, '— Seçiniz —');
   secenekleriDoldur('f_uygulayan2', durum.listeler.uygulayanlar, '— Yok —');
-  secenekleriDoldur('f_servis', durum.listeler.servisler, '— Seçiniz —');
+  secenekleriDoldur('f_geldigiServis', durum.listeler.geldigiServisler ||
+    ['Ortopedi', 'Genel Cerrahi', 'Üroloji', 'Göğüs Cerrahisi', 'Plastik Cerrahi', 'Beyin Cerrahisi', 'KBB',
+     'Kadın Hastalıkları ve Doğum', 'Çocuk Cerrahisi', 'Kalp ve Damar Cerrahisi', 'Palyatif'], '— Seçiniz —');
+  gidecegiSecenekleriniKur('');
+  secenekleriDoldur('filtreBina', binalar().map(function (b) { return b.ad; }).concat(['Diğer']), 'Tüm binalar');
+  secenekleriDoldur('filtreBrans', durum.listeler.geldigiServisler || [], 'Tüm branşlar');
   pcaCihazSecenekleriniDoldur();
 }
 
@@ -2432,7 +2545,7 @@ function kayitFormunuHazirla(kayit) {
 
   var alanlar = ['islemTipi', 'islemAdi', 'taraf', 'seviye', 'kilavuz', 'kateterDerinlik',
     'planlananGun', 'pca', 'pcaCihaz', 'uygulamaZamani', 'uygulayan', 'ilac', 'dozVolum', 'infuzyon', 'ekDozOnerisi',
-    'protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'servis', 'oda', 'tani', 'notlar'];
+    'protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'geldigiServis', 'servis', 'oda', 'tani', 'notlar'];
 
   pcaCihazSecenekleriniDoldur();
   // Ek PCA cevabı işlem tipine göre kurulan seçeneklere sonradan yerleşir.
@@ -2441,6 +2554,8 @@ function kayitFormunuHazirla(kayit) {
     var eleman = el('f_' + ad);
     if (eleman) eleman.value = kayit ? (kayit[ad] || '') : '';
   });
+  el('f_servis').dataset.geldigi = '';
+  gidecegiSecenekleriniKur(kayit ? (kayit.servis || '') : '');
 
   if (!kayit) {
     el('f_uygulamaZamani').value = simdiYerel();
@@ -2495,6 +2610,7 @@ function kayitGonder(olay) {
     yas: el('f_yas').value,
     cinsiyet: el('f_cinsiyet').value,
     servis: el('f_servis').value,
+    geldigiServis: el('f_geldigiServis').value,
     oda: el('f_oda').value,
     tani: el('f_tani').value,
     notlar: el('f_notlar').value
@@ -2529,7 +2645,7 @@ function kayitGonder(olay) {
 
 /* -------------------- aynı hastaya başka işlem -------------------- */
 
-var HASTA_ALANLARI = ['protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'servis', 'oda', 'tani'];
+var HASTA_ALANLARI = ['protokolNo', 'hastaAdi', 'yas', 'cinsiyet', 'geldigiServis', 'servis', 'oda', 'tani'];
 
 function hastaBilgisiAl(kaynak) {
   var h = {};
@@ -2546,6 +2662,8 @@ function ayniHastayaIslemEkle(hasta) {
     var eleman = el('f_' + ad);
     if (eleman && hasta[ad] !== undefined) eleman.value = hasta[ad];
   });
+  el('f_servis').dataset.geldigi = '';
+  gidecegiSecenekleriniKur(hasta.servis || '');
   el('f_islemTipi').focus();
   bildir('Hasta bilgileri dolduruldu. Yeni işlemin tipini seçin.', 'bilgi');
 }
@@ -2830,7 +2948,8 @@ function detayCiz(kayit, takipler, digerIslemler) {
     bilgiOge('Protokol no', kayit.protokolNo) +
     bilgiOge('Hasta', kayit.hastaAdi) +
     bilgiOge('Yaş / cinsiyet', [kayit.yas, kayit.cinsiyet].filter(Boolean).join(' / ')) +
-    bilgiOge('Gideceği servis / oda', [kayit.servis, kayit.oda].filter(Boolean).join(' / ')) +
+    bilgiOge('Geldiği servis', kayit.geldigiServis ? kayit.geldigiServis + (kayit.bina && kayit.bina !== 'Diğer' ? ' (' + kayit.bina + ')' : '') : '—') +
+    bilgiOge('Gideceği yer / oda', [kayit.servis, kayit.oda].filter(Boolean).join(' / ')) +
     bilgiOge('Ameliyat', kayit.tani) +
     bilgiOge('İlaç', kayit.ilac) +
     bilgiOge('Doz / volüm', kayit.dozVolum) +
@@ -3271,7 +3390,9 @@ function raporCiz(rapor) {
   html += cubukListesi('İşlem tipi dağılımı', rapor.tipDagilimi);
   html += cubukListesi('En sık yapılan bloklar', rapor.islemDagilimi);
   html += cubukListesi('Uygulayan hekimler', rapor.uygulayanDagilimi);
-  html += cubukListesi('Servisler', rapor.servisDagilimi);
+  html += cubukListesi('Binalar', rapor.binaDagilimi);
+  html += cubukListesi('Branşlar (geldiği servis)', rapor.bransDagilimi);
+  html += cubukListesi('Gideceği yer', rapor.servisDagilimi);
   html += cubukListesi('Komplikasyonlar', rapor.komplikasyonDagilimi);
   html += cubukListesi('Takipte bildirilen yan etkiler', rapor.yanEtkiDagilimi);
 
