@@ -644,6 +644,11 @@ legend + * { clear: both; }
 }
 .ipucu { font-weight: 400; color: var(--soluk); }
 
+/* Protokol no + barkod düğmeleri */
+.barkod-satir { display: flex; gap: 6px; align-items: stretch; }
+.barkod-satir input { flex: 1 1 auto; min-width: 0; }
+.barkod-satir .dugme { flex: 0 0 auto; font-size: 1.05rem; padding: 4px 10px; }
+
 .form-alt {
   display: flex;
   justify-content: flex-end;
@@ -1023,7 +1028,8 @@ legend + * { clear: both; }
 .bina-oge:hover { border-color: var(--ana); }
 .bina-oge:focus-visible { outline: 3px solid var(--ana); outline-offset: 2px; }
 .bo-ad { font-weight: 600; font-size: .8rem; line-height: 1.2; overflow-wrap: anywhere; }
-.bo-alt { font-size: .7rem; color: var(--soluk); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-alt { font-size: .7rem; color: var(--soluk); line-height: 1.3; overflow-wrap: anywhere; }
+.bo-alt b { color: var(--metin); font-weight: 700; margin-right: 2px; }
 .bina-bos { font-size: .76rem; color: var(--soluk); padding: 4px 0; }
 @media (max-width: 420px) {
   .bina-yarisi { gap: 5px; }
@@ -1246,7 +1252,11 @@ legend + * { clear: both; }
           <div class="izgara">
             <div class="alan">
               <label for="f_protokolNo">Protokol / dosya no *</label>
-              <input id="f_protokolNo" autocomplete="off">
+              <div class="barkod-satir">
+                <input id="f_protokolNo" autocomplete="off">
+                <button type="button" class="dugme minik" id="barkodFoto" title="Etiketin fotoğrafını çek ya da seç" aria-label="Etiketi fotoğrafla okut">📷</button>
+                <input type="file" id="barkodDosya" accept="image/*" hidden>
+              </div>
             </div>
             <div class="alan">
               <label for="f_hastaAdi">Hasta adı <span class="ipucu">(isteğe bağlı — KVKK)</span></label>
@@ -1718,6 +1728,9 @@ function olaylariBagla() {
   el('kullaniciEkleAc').addEventListener('click', kullaniciEkleKatmani);
   el('logGetir').addEventListener('click', loglariYukle);
 
+  el('barkodFoto').addEventListener('click', function () { el('barkodDosya').click(); });
+  el('barkodDosya').addEventListener('change', barkodFotodanOku);
+
   el('katmanKapat').addEventListener('click', katmaniKapat);
   el('katman').addEventListener('click', function (olay) {
     if (olay.target === el('katman')) katmaniKapat();
@@ -1848,6 +1861,15 @@ function hastaSayisi(liste) {
   return Object.keys(kume).length;
 }
 
+/** Dar alanlar için servis kısaltmaları. */
+var SERVIS_KISA = {
+  'Kalp ve Damar Cerrahisi': 'KVC', 'Beyin Cerrahisi': 'NRŞ', 'Ortopedi': 'Orto', 'Üroloji': 'Üro',
+  'Genel Cerrahi': 'GC', 'KBB': 'KBB', 'Kulak Burun Boğaz': 'KBB', 'Plastik Cerrahi': 'Plast',
+  'Göğüs Cerrahisi': 'Göğüs', 'Kadın Hastalıkları ve Doğum': 'KHD', 'Çocuk Cerrahisi': 'Çocuk', 'Palyatif': 'Palyatif',
+  'Palyatif servis': 'Palyatif'
+};
+function servisKisa(ad) { return SERVIS_KISA[ad] || ad || ''; }
+
 /** Bugünkü işlemler: bina bina sütunlar; en çok işlem yapan bina öne çıkar. */
 function binaYarisiCiz(liste) {
   liste = liste || [];
@@ -1872,7 +1894,7 @@ function binaYarisiCiz(liste) {
       (g.kayitlar.length ? g.kayitlar.map(function (k) {
         return '<button type="button" class="bina-oge" data-id="' + esc(k.id) + '">' +
           '<span class="bo-ad">' + esc(k.islemAdi || turKisa(k)) + '</span>' +
-          '<span class="bo-alt">' + esc([k.geldigiServis, String(k.uygulayan || '').split(' + ')[0]].filter(Boolean).join(' · ')) + '</span>' +
+          '<span class="bo-alt"><b>' + esc(servisKisa(k.geldigiServis)) + '</b> ' + esc(String(k.uygulayan || '').split(' + ')[0]) + '</span>' +
         '</button>';
       }).join('') : '<div class="bina-bos">Henüz yok</div>') +
     '</section>';
@@ -1930,7 +1952,7 @@ function takiliKutulariCiz(liste) {
       '<span class="tk-ad">' + esc(ad || '\u00a0') + '</span>' +
       '<span class="tk-gun"><span class="tk-rakam">' + gun + '</span>. gün' +
         (k.uzunSureOnaylayan ? '<span class="tk-onay" aria-hidden="true">✓</span>' : '') + pca + '</span>' +
-      '<span class="tk-servis">' + esc(k.servis || 'Servis yok') + '</span>' +
+      '<span class="tk-servis">' + esc(servisKisa(k.servis) || 'Servis yok') + '</span>' +
     '</button>';
   }).join('');
   hedef.querySelectorAll('.takili-kutu').forEach(function (kutu) {
@@ -2316,11 +2338,14 @@ function islemAdiModu(tip) {
 
 function islemAdiModunuKur(tip) {
   var mod = islemAdiModu(tip);
+  // İşlem tipi seçilmeden ya da IV PCA'da işlem adı sorulmaz (IV PCA'da ad otomatik "IV PCA").
+  var adGerekmez = !tip || tip === 'IV PCA';
+  if (adGerekmez) mod = 'yok';
   el('f_islemAdi').classList.toggle('gizli', mod !== 'serbest');
   el('f_islemAdi').required = mod === 'serbest';
   el('f_epiduralTuru').classList.toggle('gizli', mod !== 'epidural');
   el('f_epiduralTuru').required = mod === 'epidural';
-  el('alan_islemAdi').classList.toggle('gizli', mod === 'blok');
+  el('alan_islemAdi').classList.toggle('gizli', mod === 'blok' || mod === 'yok');
   el('alan_blokSecim').classList.toggle('gizli', mod !== 'blok');
   el('islemAdiEtiket').textContent = mod === 'epidural' ? 'Epidural türü *' : 'İşlem adı *';
   if (mod === 'epidural' && !el('f_epiduralTuru').options.length) {
@@ -2476,6 +2501,7 @@ function benzersizBirlestir(liste, ayrac) {
 
 /** Formdaki işlem adını, tipe göre doğru alandan okur. */
 function islemAdiOku() {
+  if (el('f_islemTipi').value === 'IV PCA') return 'IV PCA';
   var mod = islemAdiModu(el('f_islemTipi').value);
   if (mod === 'epidural') return el('f_epiduralTuru').value;
   if (mod === 'blok') return seciliBloklar();
@@ -2712,6 +2738,192 @@ function katmaniAc(baslik, html) {
 function katmaniKapat() {
   el('katman').classList.add('gizli');
   el('katmanIcerik').innerHTML = '';
+}
+
+/* ------------------------- barkod okuma ------------------------- */
+/*
+ * Hasta bilekliğindeki barkodu Protokol / dosya no alanına yazar.
+ * ZXing kütüphanesi yalnız ilk kullanımda yüklenir; görüntü cihazda çözülür,
+ * hiçbir yere gönderilmez. Yalnız alana numara yazar, formu göndermez.
+ */
+var ZXING_URL = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';
+var ZXING_SRI = 'sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB';
+var barkod = { yukleme: null };
+
+function zxingYukle() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  if (barkod.yukleme) return barkod.yukleme;
+  barkod.yukleme = new Promise(function (coz, reddet) {
+    var s = document.createElement('script');
+    s.src = ZXING_URL;
+    s.integrity = ZXING_SRI;
+    s.crossOrigin = 'anonymous';
+    s.onload = function () { window.ZXing ? coz(window.ZXing) : reddet(new Error('yok')); };
+    s.onerror = function () { reddet(new Error('yuklenemedi')); };
+    document.head.appendChild(s);
+  }).catch(function (hata) {
+    barkod.yukleme = null;
+    throw new Error('Barkod okuyucu yüklenemedi. İnternet bağlantısını kontrol edin.');
+  });
+  return barkod.yukleme;
+}
+
+function barkodOkuyucuYap(Z) {
+  var ipuclari = new Map();
+  ipuclari.set(Z.DecodeHintType.TRY_HARDER, true);
+  ipuclari.set(Z.DecodeHintType.POSSIBLE_FORMATS, [
+    Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.CODE_93,
+    Z.BarcodeFormat.CODABAR, Z.BarcodeFormat.ITF, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8,
+    Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.DATA_MATRIX, Z.BarcodeFormat.PDF_417
+  ]);
+  return new Z.BrowserMultiFormatReader(ipuclari);
+}
+
+/**
+ * Barkoddaki değeri protokol alanına yazar. Hastane etiketinde barkod yalnız PRT'yi taşır;
+ * hasta adı etikette düz yazıdır. tuval verilirse ve ad alanı boşsa adı cihaz içi OCR ile okumayı dener.
+ */
+function barkodSonucuYaz(metin, tuval) {
+  var deger = String(metin || '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  if (!deger) { bildir('Barkodda okunabilir bir değer yok.', 'hata'); return; }
+  var alan = el('f_protokolNo');
+  alan.value = deger;
+  alan.dispatchEvent(new Event('input', { bubbles: true }));
+  bildir('Barkod okundu: ' + deger + ' — numarayı kontrol edin.');
+  if (!tuval || el('f_hastaAdi').value.trim()) { alan.focus(); return; }
+  bildir('PRT ' + deger + ' okundu; hasta adı okunuyor…');
+  etiketAdiOku(tuval).then(function (ad) {
+    var adAlani = el('f_hastaAdi');
+    if (ad && !adAlani.value.trim()) {
+      adAlani.value = ad;
+      adAlani.dispatchEvent(new Event('input', { bubbles: true }));
+      adAlani.focus();
+      bildir('PRT ' + deger + ' · ' + ad + ' — ikisini de kontrol edin.');
+    } else {
+      bildir('PRT ' + deger + ' okundu. Ad okunamadı; elle yazın.');
+    }
+  }).catch(function () {
+    bildir('PRT ' + deger + ' okundu. Ad okunamadı; elle yazın.');
+  });
+}
+
+/* Etiketteki adı okumak için Tesseract.js (cihazda çalışır, yalnız model dosyaları indirilir; ilk seferde ~7 MB). */
+var TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+var TESSERACT_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+var ocr = { yukleme: null };
+
+function ocrYukle() {
+  if (ocr.yukleme) return ocr.yukleme;
+  ocr.yukleme = new Promise(function (coz, reddet) {
+    if (window.Tesseract) return coz(window.Tesseract);
+    var s = document.createElement('script');
+    s.src = TESSERACT_URL;
+    s.integrity = TESSERACT_SRI;
+    s.crossOrigin = 'anonymous';
+    s.onload = function () { window.Tesseract ? coz(window.Tesseract) : reddet(new Error('yok')); };
+    s.onerror = function () { reddet(new Error('yuklenemedi')); };
+    document.head.appendChild(s);
+  }).then(function (T) {
+    return T.createWorker('eng', 1, {
+      workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+      corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+      langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int'
+    });
+  }).catch(function (hata) { ocr.yukleme = null; throw hata; });
+  return ocr.yukleme;
+}
+
+function etiketAdiOku(tuval) {
+  return ocrYukle().then(function (isci) {
+    return isci.recognize(tuval);
+  }).then(function (sonuc) {
+    return etikettenAdBul(sonuc.data.text);
+  });
+}
+
+/**
+ * Hastane etiketi düzeni: "TC/PRT:<tc>/<prt>" satırının hemen altında BÜYÜK HARFLE ad soyad.
+ * OCR rakamları bozabildiği için PRT satırı "/" ve uzun rakam dizisiyle tanınır.
+ */
+function etikettenAdBul(metin) {
+  var satirlar = String(metin || '').split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+  var yasak = /BURSA|YUKSEK|IHTISAS|ANESTEZ|TARIH|TRIAJ|SAAT|SGK|NORMAL|UZ\.?DR|DT[: ]/i;
+  var adMi = function (s) {
+    var t = s.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü' ]/g, ' ').replace(/\s+/g, ' ').trim();
+    var kelimeler = t.split(' ').filter(function (k) { return k.length >= 2; });
+    if (kelimeler.length < 2 || kelimeler.length > 5 || yasak.test(s)) return '';
+    if (t.replace(/ /g, '').length < s.replace(/\s/g, '').length * 0.8) return ''; // çok fazla rakam/işaret
+    if (t !== t.toLocaleUpperCase('tr-TR')) return '';
+    return kelimeler.join(' ');
+  };
+  for (var i = 0; i < satirlar.length - 1; i++) {
+    if (/PRT|\d{6,}\s*\/\s*\d{6,}/i.test(satirlar[i])) {
+      for (var j = i + 1; j < Math.min(i + 3, satirlar.length); j++) {
+        var ad = adMi(satirlar[j]);
+        if (ad) return ad;
+      }
+    }
+  }
+  return '';
+}
+
+function barkodFotodanOku(olay) {
+  var dosya = olay.target.files && olay.target.files[0];
+  olay.target.value = ''; // aynı fotoğraf yeniden seçilebilsin
+  if (!dosya) return;
+  yukleniyorAc(true);
+  zxingYukle().then(function (Z) {
+    return resimYukle(dosya).then(function (resim) {
+      var okuyucu = barkodOkuyucuYap(Z);
+      // Önce olduğu gibi, olmazsa 90° döndürüp ve küçültüp dene (bileklik fotoğrafları dikey çekilebiliyor).
+      // Telefon fotoğrafları çok büyük olabildiğinden birkaç boyutta denenir.
+      var denemeler = [];
+      [0, 90, 270, 180].forEach(function (aci) {
+        [1600, 1000, 2400].forEach(function (uzun) { denemeler.push([aci, uzun]); });
+      });
+      for (var i = 0; i < denemeler.length; i++) {
+        var tuval = resmiHazirla(resim, denemeler[i][0], denemeler[i][1]);
+        try {
+          var kaynak = new Z.HTMLCanvasElementLuminanceSource(tuval);
+          var bulunan = okuyucu.decodeBitmap(new Z.BinaryBitmap(new Z.HybridBinarizer(kaynak)));
+          return { sonuc: bulunan, tuval: tuval };
+        } catch (e) { /* sıradaki deneme */ }
+      }
+      throw new Error('bulunamadi');
+    });
+  }).then(function (bulgu) {
+    barkodSonucuYaz(bulgu.sonuc.getText(), bulgu.tuval);
+  }).catch(function (hata) {
+    bildir((hata && /Barkod okuyucu/.test(hata.message)) ? hata.message
+      : 'Fotoğrafta barkod bulunamadı. Barkodu yakından, düz ve net çekip tekrar deneyin.', 'hata');
+  }).finally(function () {
+    yukleniyorAc(false);
+  });
+}
+
+function resimYukle(dosya) {
+  return new Promise(function (coz, reddet) {
+    var adres = URL.createObjectURL(dosya);
+    var resim = new Image();
+    resim.onload = function () { URL.revokeObjectURL(adres); coz(resim); };
+    resim.onerror = function () { URL.revokeObjectURL(adres); reddet(new Error('resim')); };
+    resim.src = adres;
+  });
+}
+
+/** Resmi en uzun kenarı en çok `uzun` px olacak şekilde küçültüp istenen açıyla tuvale çizer. */
+function resmiHazirla(resim, aci, uzun) {
+  var olcek = Math.min(1, (uzun || 1600) / Math.max(resim.naturalWidth, resim.naturalHeight));
+  var g = Math.round(resim.naturalWidth * olcek), y = Math.round(resim.naturalHeight * olcek);
+  var dik = aci === 90 || aci === 270;
+  var tuval = document.createElement('canvas');
+  tuval.width = dik ? y : g;
+  tuval.height = dik ? g : y;
+  var c = tuval.getContext('2d');
+  c.translate(tuval.width / 2, tuval.height / 2);
+  c.rotate(aci * Math.PI / 180);
+  c.drawImage(resim, -g / 2, -y / 2, g, y);
+  return tuval;
 }
 
 function bilgiOge(etiket, deger) {
