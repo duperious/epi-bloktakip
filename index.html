@@ -648,16 +648,6 @@ legend + * { clear: both; }
 .barkod-satir { display: flex; gap: 6px; align-items: stretch; }
 .barkod-satir input { flex: 1 1 auto; min-width: 0; }
 .barkod-satir .dugme { flex: 0 0 auto; font-size: 1.05rem; padding: 4px 10px; }
-.barkod-video {
-  display: block; width: 100%; max-height: 60vh; object-fit: cover;
-  background: #000; border-radius: 10px;
-}
-.barkod-cerceve { position: relative; }
-.barkod-cerceve::after {
-  content: ''; position: absolute; left: 10%; right: 10%; top: 42%; height: 16%;
-  border: 2px solid rgba(255, 255, 255, .85); border-radius: 8px; pointer-events: none;
-}
-.barkod-not { margin: 10px 0 0; font-size: .86rem; color: var(--soluk); }
 
 .form-alt {
   display: flex;
@@ -1208,8 +1198,7 @@ legend + * { clear: both; }
               <label for="f_protokolNo">Protokol / dosya no *</label>
               <div class="barkod-satir">
                 <input id="f_protokolNo" autocomplete="off">
-                <button type="button" class="dugme minik" id="barkodKamera" title="Bilekliği kamerayla okut" aria-label="Barkodu kamerayla okut">📷</button>
-                <button type="button" class="dugme minik" id="barkodFoto" title="Barkod fotoğrafı seç" aria-label="Barkodu fotoğraftan oku">🖼</button>
+                <button type="button" class="dugme minik" id="barkodFoto" title="Etiketin fotoğrafını çek ya da seç" aria-label="Etiketi fotoğrafla okut">📷</button>
                 <input type="file" id="barkodDosya" accept="image/*" hidden>
               </div>
             </div>
@@ -1676,7 +1665,6 @@ function olaylariBagla() {
   el('kullaniciEkleAc').addEventListener('click', kullaniciEkleKatmani);
   el('logGetir').addEventListener('click', loglariYukle);
 
-  el('barkodKamera').addEventListener('click', barkodKameraAc);
   el('barkodFoto').addEventListener('click', function () { el('barkodDosya').click(); });
   el('barkodDosya').addEventListener('change', barkodFotodanOku);
 
@@ -2584,7 +2572,6 @@ function katmaniAc(baslik, html) {
 }
 
 function katmaniKapat() {
-  barkodKameraDurdur();
   el('katman').classList.add('gizli');
   el('katmanIcerik').innerHTML = '';
 }
@@ -2597,7 +2584,7 @@ function katmaniKapat() {
  */
 var ZXING_URL = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';
 var ZXING_SRI = 'sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB';
-var barkod = { yukleme: null, akis: null, zamanlayici: null };
+var barkod = { yukleme: null };
 
 function zxingYukle() {
   if (window.ZXing) return Promise.resolve(window.ZXing);
@@ -2714,73 +2701,6 @@ function etikettenAdBul(metin) {
     }
   }
   return '';
-}
-
-function barkodKameraAc() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    bildir('Bu tarayıcı kamerayı açamıyor. 🖼 düğmesiyle fotoğraftan okutun.', 'hata');
-    return;
-  }
-  katmaniAc('Barkodu okut',
-    '<div class="barkod-cerceve"><video id="barkodVideo" class="barkod-video" playsinline muted></video></div>' +
-    '<p class="barkod-not" id="barkodDurum">Kamera açılıyor…</p>');
-  var Z;
-  zxingYukle().then(function (z) {
-    Z = z;
-    return navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
-    });
-  }).then(function (akis) {
-    var video = el('barkodVideo');
-    if (!video) { akis.getTracks().forEach(function (t) { t.stop(); }); return; } // katman bu arada kapandı
-    barkod.akis = akis;
-    video.srcObject = akis;
-    return video.play().then(function () {
-      var d = el('barkodDurum');
-      if (d) d.textContent = 'Barkodu çerçevenin içine getirin; okununca kendiliğinden kapanır.';
-      var okuyucu = barkodOkuyucuYap(Z);
-      var tuval = document.createElement('canvas');
-      var c = tuval.getContext('2d', { willReadFrequently: true });
-      // Kareyi kendimiz yakalayıp çözüyoruz (ZXing'in kendi video döngüsü bazı akışlarda kareyi kaçırıyor).
-      (function tara() {
-        if (!barkod.akis) return;
-        var g = video.videoWidth, y = video.videoHeight;
-        if (g && y) {
-          var olcek = Math.min(1, 1280 / Math.max(g, y));
-          tuval.width = Math.round(g * olcek);
-          tuval.height = Math.round(y * olcek);
-          c.drawImage(video, 0, 0, tuval.width, tuval.height);
-          try {
-            var sonuc = okuyucu.decodeBitmap(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(tuval))));
-            if (navigator.vibrate) navigator.vibrate(80);
-            katmaniKapat();
-            barkodSonucuYaz(sonuc.getText(), tuval);
-            return;
-          } catch (e) { /* bu karede barkod yok */ }
-        }
-        barkod.zamanlayici = setTimeout(tara, 250);
-      })();
-    });
-  }).catch(function (hata) {
-    var ad = hata && hata.name;
-    var mesaj = (ad === 'NotAllowedError' || ad === 'SecurityError')
-      ? 'Kamera izni verilmedi. Tarayıcı ayarlarından izin verin ya da 🖼 ile fotoğraftan okutun.'
-      : (ad === 'NotFoundError' ? 'Kamera bulunamadı. 🖼 ile fotoğraftan okutun.'
-      : ((hata && hata.message && /Barkod okuyucu/.test(hata.message)) ? hata.message
-      : 'Kamera açılamadı. 🖼 ile fotoğraftan okutun.'));
-    katmaniKapat();
-    bildir(mesaj, 'hata');
-  });
-}
-
-function barkodKameraDurdur() {
-  clearTimeout(barkod.zamanlayici);
-  barkod.zamanlayici = null;
-  if (barkod.akis) {
-    barkod.akis.getTracks().forEach(function (t) { t.stop(); });
-    barkod.akis = null;
-  }
 }
 
 function barkodFotodanOku(olay) {
