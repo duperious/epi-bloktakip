@@ -1813,7 +1813,7 @@ function panelCiz(veri) {
     ozetKartlariCiz(veri.ozet);
 
     el('aktifSayaci').textContent = veri.aktifKateterler.length;
-    el('bugunSayaci').textContent = veri.bugunkuler.length + ' işlem (' + hastaSayisi(veri.bugunkuler) + ' hasta)';
+    el('bugunSayaci').textContent = islemToplam(veri.bugunkuler) + ' işlem (' + hastaSayisi(veri.bugunkuler) + ' hastada)';
 
     takiliKutulariCiz(veri.aktifKateterler);
     binaYarisiCiz(veri.bugunkuler);
@@ -1832,8 +1832,12 @@ var VARSAYILAN_BINALAR = [
 function binalar() { return (durum.listeler && durum.listeler.binalar) || VARSAYILAN_BINALAR; }
 
 /** Farklı protokol numarası sayısı (protokolsüz kayıt ayrı hasta sayılır). */
-function blokToplam(liste) {
-  return (liste || []).reduce(function (t, k) { return t + (Number(k.blokSayisi) || 0); }, 0);
+/**
+ * İşlem sayısı: her blok ayrı işlem (bilateral 2), blok olmayan kayıt (epidural, IV PCA) 1 işlem.
+ * Örn. femoral + popliteal tek kayıt = 2 işlem.
+ */
+function islemToplam(liste) {
+  return (liste || []).reduce(function (t, k) { return t + Math.max(Number(k.blokSayisi) || 0, 1); }, 0);
 }
 
 function hastaSayisi(liste) {
@@ -1852,17 +1856,17 @@ function binaYarisiCiz(liste) {
     g.kayitlar.push(k);
   });
   if (diger.kayitlar.length) gruplar.push(diger);
-  var enCok = Math.max.apply(null, gruplar.map(function (g) { return g.kayitlar.length; }));
-  var lider = enCok > 0 && gruplar.filter(function (g) { return g.kayitlar.length === enCok; }).length === 1;
+  gruplar.forEach(function (g) { g.islem = islemToplam(g.kayitlar); });
+  var enCok = Math.max.apply(null, gruplar.map(function (g) { return g.islem; }));
+  var lider = enCok > 0 && gruplar.filter(function (g) { return g.islem === enCok; }).length === 1;
   el('bugunListesi').style.setProperty('--sutun', gruplar.length);
   el('bugunListesi').innerHTML = gruplar.map(function (g) {
-    var onde = lider && g.kayitlar.length === enCok;
+    var onde = lider && g.islem === enCok;
     return '<section class="bina-sutun' + (onde ? ' onde' : '') + '" aria-label="' + esc(g.ad) + '">' +
       '<header class="bina-baslik"><span class="bina-ad">' + esc(g.ad) + '</span>' +
-        '<span class="bina-sayi">' + g.kayitlar.length + '<small>işlem</small></span>' +
+        '<span class="bina-sayi">' + g.islem + '<small>işlem</small></span>' +
         (onde ? '<span class="bina-onde">Önde</span>' : '') +
-        '<span class="bina-alt">' + hastaSayisi(g.kayitlar) + ' hasta' +
-          (blokToplam(g.kayitlar) ? ' · ' + blokToplam(g.kayitlar) + ' blok' : '') + '</span></header>' +
+        '<span class="bina-alt">' + hastaSayisi(g.kayitlar) + ' hastada</span></header>' +
       (g.kayitlar.length ? g.kayitlar.map(function (k) {
         return '<button type="button" class="bina-oge" data-id="' + esc(k.id) + '">' +
           '<span class="bo-ad">' + esc(k.islemAdi || turKisa(k)) + '</span>' +
@@ -3191,20 +3195,20 @@ function ozetTablosuHtml(baslik, ilkSutun, satirlar) {
   return '<div class="form-kart"><h2>' + esc(baslik) + '</h2>' +
     '<div class="tablo-sar"><table class="tablo ozet-tablo"><thead><tr>' +
       '<th>' + esc(ilkSutun) + '</th><th class="sayi-sutun">İşlem</th><th class="sayi-sutun">Hasta</th>' +
-      '<th class="sayi-sutun">Blok</th><th class="sayi-sutun">Kateter</th><th class="sayi-sutun">PCA</th>' +
+      '<th class="sayi-sutun">Kateter</th><th class="sayi-sutun">PCA</th>' +
     '</tr></thead><tbody>' +
     satirlar.map(function (s) {
       return '<tr><td><div class="ozet-ad">' + esc(s.etiket) + '</div>' +
         '<div class="cubuk-yol ince"><div class="cubuk-dolu" style="width:' + Math.round(s.islem / enBuyuk * 100) + '%"></div></div></td>' +
         '<td class="sayi-sutun"><b>' + s.islem + '</b></td><td class="sayi-sutun">' + s.hasta + '</td>' +
-        '<td class="sayi-sutun">' + (s.blok || '—') + '</td><td class="sayi-sutun">' + (s.kateter || '—') + '</td>' +
+        '<td class="sayi-sutun">' + (s.kateter || '—') + '</td>' +
         '<td class="sayi-sutun">' + (s.pca || '—') + '</td></tr>';
     }).join('') +
     '</tbody><tfoot><tr><td>Toplam</td><td class="sayi-sutun"><b>' + toplam.islem + '</b></td><td class="sayi-sutun">' + toplam.hasta +
-      '</td><td class="sayi-sutun">' + toplam.blok + '</td><td class="sayi-sutun">' + toplam.kateter + '</td><td class="sayi-sutun">' + toplam.pca + '</td></tr></tfoot>' +
+      '</td><td class="sayi-sutun">' + toplam.kateter + '</td><td class="sayi-sutun">' + toplam.pca + '</td></tr></tfoot>' +
     '</table></div>' +
-    '<p class="ozet-not">İşlem: girilen kayıt sayısı. Hasta: farklı protokol numarası. Blok: bilateral bloklar 2, ' +
-      'çoklu bloklar ayrı ayrı sayılır; bu yüzden blok sayısı işlem sayısından büyük olabilir. ' +
+    '<p class="ozet-not">İşlem: her blok ayrı işlem sayılır (bilateral 2, femoral + popliteal 2); epidural ve IV PCA 1 işlem. ' +
+      'Hasta: farklı protokol numarası. ' +
       'Kateter: epidural ve perinöral kateterler. PCA: tek başına ya da ek PCA.</p></div>';
 }
 
@@ -3216,6 +3220,7 @@ function raporCiz(rapor) {
 
   var kartlar = [
     { etiket: 'Toplam işlem', sayi: o.toplamIslem },
+    { etiket: 'Hasta', sayi: sayiVeya(o.toplamHasta) },
     { etiket: 'Toplam blok (bilateral ×2)', sayi: sayiVeya(o.blokSayisi) },
     { etiket: 'Bilateral blok', sayi: sayiVeya(o.bilateralBlok) },
     { etiket: 'Kateter / PCA', sayi: o.kateterSayisi },
