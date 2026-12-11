@@ -1169,7 +1169,7 @@ legend + * { clear: both; }
 
       <div class="bolum gizli" id="blokVasBolum">
         <div class="bolum-baslik">
-          <h2>VAS takibi (24 saat): blok ve perinöral</h2>
+          <h2>VAS takibi</h2>
           <span class="rozet" id="blokVasSayaci">0</span>
         </div>
         <div id="blokVasListesi" class="bv-liste"></div>
@@ -2217,12 +2217,27 @@ function haftalikCiz(haftalik) {
 function vasSaatAdi(h) { return h === 0 ? 'T0' : h + '. saat'; }
 function saatKisa(zaman) { return String(zaman || '').slice(11, 16); }
 
-/** Kartta gösterilen blok VAS durumu: kaçırılanlar ve sıradaki VAS. */
+/** Takip bittiyse nedeni: son VAS girildi ya da kateter / PCA çekildi. */
+function vasBitisMetni(kayit) {
+  var p = kayit.vasPlani;
+  if (!p) return kayit.cekilmeZamani ? cihazAdi(kayit) + ' çekildi, VAS takibi bitti' : '';
+  if (p.bitisNedeni === 'tamam') return 'VAS takibi tamamlandı (' + vasSaatAdi(p.sonSaat) + ' girildi)';
+  if (p.bitisNedeni === 'cekildi') return cihazAdi(kayit) + ' çekildi, VAS takibi bitti';
+  return '';
+}
+
+/** İlk girilmemiş plan saati (girilmemiş 2. saat varsa önce o). */
+function ilkEksikVas(kayit) {
+  var p = kayit.vasPlani;
+  if (!p) return null;
+  return p.kontroller.filter(function (k) { return k.durum !== 'tamam' && k.durum !== 'iptal'; })[0] || null;
+}
+
+/** Kartta gösterilen VAS durumu: kaçırılanlar ve sıradaki VAS. */
 function vasPlaniSatiri(kayit, detayda) {
   var p = kayit.vasPlani;
   if (!p) return '';
-  // Takip süresi bittiyse kartlarda artık hatırlatma gösterilmez.
-  if (kayit.vasAcik === false && !detayda) return '';
+  if (p.bitti) return '<div class="vas-plani"><span class="vas-tamam">' + esc(vasBitisMetni(kayit)) + '</span></div>';
   var html = '';
   if (p.kacirilan && p.kacirilan.length) {
     html += '<span class="vas-uyari">' + esc(p.kacirilan.map(vasSaatAdi).join(', ')) + ' VAS girilmedi</span>';
@@ -2231,8 +2246,6 @@ function vasPlaniSatiri(kayit, detayda) {
     html += '<span class="vas-siradaki' + (p.siradaki.durum === 'simdi' ? ' simdi' : '') + '">' +
       (p.siradaki.durum === 'simdi' ? esc(vasSaatAdi(p.siradaki.saat)) + ' VAS zamanı (' + esc(saatKisa(p.siradaki.zaman)) + ')'
         : 'Sıradaki VAS: ' + esc(vasSaatAdi(p.siradaki.saat)) + ' · ' + esc(saatKisa(p.siradaki.zaman))) + '</span>';
-  } else if (!p.kacirilan.length) {
-    html += '<span class="vas-tamam">24 saat VAS takibi tamam</span>';
   }
   return '<div class="vas-plani">' + html + '</div>';
 }
@@ -2369,7 +2382,7 @@ function gecmisListesiniCiz(kayitlar) {
   hedef.innerHTML = kayitlar.map(function (k) {
     var bugunVas = String(k.sonTakipZamani || '').slice(0, 10) === bugun;
     var alt = k.vasAcik === false
-      ? '<span class="vas-eksik">VAS takibi bitti' + (k.vasBitis ? ' (' + esc(zamanBicimle(k.vasBitis)) + ')' : '') + '</span>'
+      ? '<span class="vas-tamam">' + esc(vasBitisMetni(k)) + '</span>'
       : '<span class="' + (bugunVas ? 'vas-tamam' : 'vas-eksik') + '">' + (bugunVas ? 'Bugün VAS girildi' : 'Bugün VAS girilmedi') + '</span>' +
         '<button type="button" class="dugme birincil minik" data-vas="' + esc(k.id) + '">+ VAS gir</button>';
     return '<div class="gecmis-oge' + (k.vasAcik === false ? ' kapali' : '') + '">' + kayitOgesiHtml(k) +
@@ -3189,12 +3202,12 @@ function detayCiz(kayit, takipler, digerIslemler) {
     html += '<div class="uyari-kutu" style="margin:0 0 14px">' + uyarilar.map(esc).join('<br>') + '</div>';
   }
   if (kayit.vasPlani) {
-    html += '<div class="vas-plan-kutu"><div class="vas-plan-baslik">VAS takibi (24 saat)</div>' +
+    html += '<div class="vas-plan-kutu"><div class="vas-plan-baslik">VAS takibi (' +
+      (kayit.vasPlani.sonSaat >= 72 ? '3 gün' : '24 saat') + ')</div>' +
       vasSeridi(kayit) + vasPlaniSatiri(kayit, true) + '</div>';
   }
   if (kayit.vasAcik === false) {
-    html += '<div class="vas-bitti-not">VAS takibi bitti' + (kayit.vasBitis ? ' (' + esc(zamanBicimle(kayit.vasBitis)) + ')' : '') +
-      '. Gerekirse geriye dönük VAS girebilirsiniz; ölçüm zamanı bu saatten önce olmalı.</div>';
+    html += '<div class="vas-bitti-not">' + esc(vasBitisMetni(kayit)) + '. Gerekirse geriye dönük VAS girebilirsiniz.</div>';
   }
 
   html += '<div class="bilgi-izgara">' +
@@ -3411,9 +3424,9 @@ function saatFarkiIstemci(baslangic, bitis) {
 function takipFormuAc(kayit, takip) {
   var duzenleme = !!takip;
   var html = '<form id="takipFormu"><div class="izgara">' +
+    (kayit.vasPlani ? '<div class="alan"><label for="t_planSaati">Hangi VAS? *</label><select id="t_planSaati" required></select></div>' : '') +
     '<div class="alan"><label for="t_olcumZamani">Ölçüm zamanı</label>' +
-      '<input id="t_olcumZamani" type="datetime-local" value="' + esc(kayit.vasAcik === false && kayit.vasBitis ? kayit.vasBitis : simdiYerel()) + '"' +
-        (kayit.vasBitis ? ' max="' + esc(kayit.vasBitis) + '"' : '') + '></div>' +
+      '<input id="t_olcumZamani" type="datetime-local" value="' + esc(simdiYerel()) + '" max="' + esc(simdiYerel()) + '"></div>' +
     '<div class="alan"><label for="t_vasIstirahat">VAS — istirahat (0-10)</label>' +
       '<input id="t_vasIstirahat" type="number" min="0" max="10" step="1" inputmode="numeric"></div>' +
     '<div class="alan"><label for="t_vasHareket">VAS — hareketle (0-10)</label>' +
@@ -3438,6 +3451,7 @@ function takipFormuAc(kayit, takip) {
   secenekleriDoldur('t_bromage', durum.listeler.bromage, '—');
   secenekleriDoldur('t_kateterYeri', durum.listeler.kateterYeri, '—');
   yanEtkiSecimleriniKur();
+  if (kayit.vasPlani) vasSaatSeciminiKur(kayit, takip);
   if (duzenleme) takipFormunuDoldur(takip);
 
   el('takipVazgec').addEventListener('click', function () { detayAc(kayit.id); });
@@ -3447,6 +3461,7 @@ function takipFormuAc(kayit, takip) {
       id: duzenleme ? takip.id : '',
       kayitId: kayit.id,
       olcumZamani: el('t_olcumZamani').value,
+      planSaati: el('t_planSaati') ? el('t_planSaati').value : '',
       vasIstirahat: el('t_vasIstirahat').value,
       vasHareket: el('t_vasHareket').value,
       bromage: el('t_bromage').value,
@@ -3465,6 +3480,31 @@ function takipFormuAc(kayit, takip) {
 }
 
 /** Düzenlenecek ölçümün değerlerini forma yerleştirir. */
+/**
+ * "Hangi VAS?" listesi: plan saatleri (girilenler işaretli), ilk girilmemiş saat seçili gelir.
+ * Seçilen saatin zamanı ölçüm zamanına yazılır (henüz gelmediyse şimdiki saat).
+ */
+function vasSaatSeciminiKur(kayit, takip) {
+  var secim = el('t_planSaati');
+  var duzenlenen = takip && takip.planSaati !== '' && takip.planSaati !== undefined ? String(takip.planSaati) : null;
+  secim.innerHTML = kayit.vasPlani.kontroller.map(function (k) {
+    var girildi = k.durum === 'tamam' && String(k.saat) !== duzenlenen;
+    var ek = { tamam: ' ✓ girildi', kacirildi: ' · girilmedi', simdi: ' · şimdi', bekliyor: '', iptal: ' · çekildi' }[k.durum];
+    return '<option value="' + k.saat + '"' + (girildi || k.durum === 'iptal' ? ' disabled' : '') + '>' +
+      esc(vasSaatAdi(k.saat) + ' (' + zamanBicimle(k.zaman) + ')' + ek) + '</option>';
+  }).join('') + '<option value="-1">Plan dışı ölçüm</option>';
+  var ilk = ilkEksikVas(kayit);
+  secim.value = duzenlenen !== null ? duzenlenen : (ilk ? String(ilk.saat) : '-1');
+  function zamaniYaz() {
+    var k = kayit.vasPlani.kontroller.filter(function (x) { return String(x.saat) === secim.value; })[0];
+    if (!k) return;
+    var zaman = String(k.zaman).replace(' ', 'T');
+    el('t_olcumZamani').value = zaman < simdiYerel() ? zaman : simdiYerel();
+  }
+  secim.addEventListener('change', zamaniYaz);
+  if (!takip) zamaniYaz();
+}
+
 function takipFormunuDoldur(takip) {
   el('t_olcumZamani').value = zamanNormal(takip.olcumZamani);
   el('t_vasIstirahat').value = takip.vasIstirahat || '';
