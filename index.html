@@ -1064,6 +1064,30 @@ legend + * { clear: both; }
 }
 .vas-tamam { color: var(--iyi); font-size: .84rem; font-weight: 600; }
 .vas-eksik { color: var(--soluk); font-size: .84rem; }
+
+/* Blok VAS planı */
+.vas-plani { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: .82rem; }
+.vas-uyari { color: var(--tehlike); font-weight: 700; }
+.vas-siradaki { color: var(--ana); font-weight: 600; }
+.vas-siradaki.simdi { color: var(--uyari); font-weight: 700; }
+.vas-serit { display: flex; gap: 3px; margin-top: 6px; }
+.vs-nokta { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--rakam); font-size: .64rem; color: var(--soluk); }
+.vs-nokta i { display: block; width: 100%; height: 7px; border-radius: 4px; background: var(--cizgi); }
+.vs-nokta.tamam i { background: var(--iyi); }
+.vs-nokta.kacirildi i { background: var(--tehlike); }
+.vs-nokta.kacirildi { color: var(--tehlike); font-weight: 700; }
+.vs-nokta.simdi i { background: var(--uyari); }
+.vs-nokta.simdi { color: var(--uyari); font-weight: 700; }
+.vas-plan-kutu { padding: 12px; margin: 0 0 14px; background: var(--kart-alt); border: 1px solid var(--cizgi); border-radius: var(--yuvarlak); }
+.vas-plan-baslik { font-weight: 700; font-size: .9rem; }
+.bv-liste { display: flex; flex-direction: column; gap: 6px; }
+.bv-satir { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--kart); border: 1px solid var(--cizgi); border-left: 4px solid var(--ana); border-radius: 8px; }
+.bv-satir.simdi { border-left-color: var(--uyari); }
+.bv-satir.kacan { border-left-color: var(--tehlike); }
+.bv-bilgi { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.bv-ad { font-weight: 700; font-size: .92rem; }
+.bv-alt { font-size: .78rem; color: var(--soluk); }
+.bv-alt b { color: var(--metin); }
 </style>
 </head>
 <body>
@@ -1138,6 +1162,14 @@ legend + * { clear: both; }
           <span class="rozet" id="pcaBosSayaci">—</span>
         </div>
         <div id="pcaCihazIzgara" class="pca-izgara"></div>
+      </div>
+
+      <div class="bolum gizli" id="blokVasBolum">
+        <div class="bolum-baslik">
+          <h2>Blok VAS takibi (24 saat)</h2>
+          <span class="rozet" id="blokVasSayaci">0</span>
+        </div>
+        <div id="blokVasListesi" class="bv-liste"></div>
       </div>
 
       <div class="bolum">
@@ -1222,7 +1254,7 @@ legend + * { clear: both; }
               <select id="f_pcaCihaz"></select>
             </div>
             <div class="alan">
-              <label for="f_uygulamaZamani">Uygulama tarihi ve saati *</label>
+              <label for="f_uygulamaZamani">İşlemin yapıldığı tarih ve saat * <span class="ipucu">(kayıt saatinden bağımsız)</span></label>
               <input id="f_uygulamaZamani" type="datetime-local" required>
             </div>
             <div class="alan" id="alan_uygulayan">
@@ -1874,6 +1906,7 @@ function panelCiz(veri) {
     el('bugunSayaci').textContent = islemToplam(veri.bugunkuler) + ' işlem (' + hastaSayisi(veri.bugunkuler) + ' hastada)';
 
     takiliKutulariCiz(veri.aktifKateterler);
+    blokVasTakibiCiz(veri.blokVasTakibi || []);
     binaYarisiCiz(veri.bugunkuler);
 
     haftalikCiz(veri.haftalik);
@@ -2014,6 +2047,34 @@ function takiliKutulariCiz(liste) {
   });
 }
 
+/** Ana sayfa: son 24 saatteki bloklar ve sıradaki VAS'ları. */
+function blokVasTakibiCiz(liste) {
+  el('blokVasBolum').classList.toggle('gizli', !liste.length);
+  el('blokVasSayaci').textContent = liste.length + ' hasta';
+  el('blokVasListesi').innerHTML = liste.map(function (k) {
+    var kacan = k.vasPlani.kacirilan.length;
+    var simdi = k.vasPlani.siradaki && k.vasPlani.siradaki.durum === 'simdi';
+    return '<div class="bv-satir' + (kacan ? ' kacan' : simdi ? ' simdi' : '') + '">' +
+      '<button type="button" class="bv-bilgi" data-id="' + esc(k.id) + '">' +
+        '<span class="bv-ad">' + esc(k.islemAdi) + '</span>' +
+        '<span class="bv-alt"><b>' + esc(servisKisa(k.geldigiServis)) + '</b> ' + esc(k.protokolNo ? 'No ' + k.protokolNo : '') +
+          ' · ' + esc(saatKisa(k.uygulamaZamani)) + '</span>' +
+        vasSeridi(k) + vasPlaniSatiri(k) +
+      '</button>' +
+      '<button type="button" class="dugme birincil minik" data-vas="' + esc(k.id) + '">+ VAS</button>' +
+    '</div>';
+  }).join('');
+  el('blokVasListesi').querySelectorAll('.bv-bilgi').forEach(function (d) {
+    d.addEventListener('click', function () { detayAc(d.dataset.id); });
+  });
+  el('blokVasListesi').querySelectorAll('[data-vas]').forEach(function (d) {
+    d.addEventListener('click', function () {
+      var kayit = liste.filter(function (k) { return String(k.id) === d.dataset.vas; })[0];
+      if (kayit) takipFormuAc(kayit);
+    });
+  });
+}
+
 /**
  * Sayfa açılışında 3 günü geçen ve kimsenin "farkındayız" demediği kateter / PCA varsa uyarır.
  * Sayfa her açıldığında bir kez gösterilir; onaylanan kayıt bir daha çıkmaz.
@@ -2148,6 +2209,40 @@ function haftalikCiz(haftalik) {
 
 /* ------------------------- kayıt listesi ------------------------- */
 
+/* ---------------- blok VAS planı (T0, 2, 4, 6, 8, 12, 16, 24. saat) ---------------- */
+
+function vasSaatAdi(h) { return h === 0 ? 'T0' : h + '. saat'; }
+function saatKisa(zaman) { return String(zaman || '').slice(11, 16); }
+
+/** Kartta gösterilen blok VAS durumu: kaçırılanlar ve sıradaki VAS. */
+function vasPlaniSatiri(kayit) {
+  var p = kayit.vasPlani;
+  if (!p) return '';
+  var html = '';
+  if (p.kacirilan && p.kacirilan.length) {
+    html += '<span class="vas-uyari">' + esc(p.kacirilan.map(vasSaatAdi).join(', ')) + ' VAS girilmedi</span>';
+  }
+  if (p.siradaki) {
+    html += '<span class="vas-siradaki' + (p.siradaki.durum === 'simdi' ? ' simdi' : '') + '">' +
+      (p.siradaki.durum === 'simdi' ? esc(vasSaatAdi(p.siradaki.saat)) + ' VAS zamanı (' + esc(saatKisa(p.siradaki.zaman)) + ')'
+        : 'Sıradaki VAS: ' + esc(vasSaatAdi(p.siradaki.saat)) + ' · ' + esc(saatKisa(p.siradaki.zaman))) + '</span>';
+  } else if (!p.kacirilan.length) {
+    html += '<span class="vas-tamam">24 saat VAS takibi tamam</span>';
+  }
+  return '<div class="vas-plani">' + html + '</div>';
+}
+
+/** 8 noktalı VAS şeridi: yeşil girildi, kırmızı girilmedi, mavi sırada, gri bekliyor. */
+function vasSeridi(kayit) {
+  var p = kayit.vasPlani;
+  if (!p) return '';
+  return '<div class="vas-serit" aria-label="Blok VAS takibi">' + p.kontroller.map(function (k) {
+    var etiket = vasSaatAdi(k.saat) + ' (' + saatKisa(k.zaman) + '): ' +
+      ({ tamam: 'girildi', kacirildi: 'girilmedi', simdi: 'şimdi girilmeli', bekliyor: 'bekliyor' })[k.durum];
+    return '<span class="vs-nokta ' + k.durum + '" title="' + esc(etiket) + '"><i></i>' + (k.saat === 0 ? 'T0' : k.saat) + '</span>';
+  }).join('') + '</div>';
+}
+
 function kayitOgesiHtml(kayit) {
   var sinif = 'oge';
   if (kayit.sureUyarisi || kayit.takipUyarisi) sinif += ' uyarili';
@@ -2168,6 +2263,7 @@ function kayitOgesiHtml(kayit) {
   if (kayit.sureUyarisi) rozetler += '<span class="etiket-rozet uyari">Süre uzun</span>';
   if (kayit.agriUyarisi) rozetler += '<span class="etiket-rozet tehlike">VAS yüksek</span>';
   if (kayit.takipUyarisi) rozetler += '<span class="etiket-rozet uyari">Takip yok</span>';
+  if (kayit.vasPlani && kayit.vasPlani.kacirilan.length) sinif += ' uyarili';
 
   var kimlik = kayit.protokolNo ? 'No: ' + kayit.protokolNo : '';
   if (kayit.hastaAdi) kimlik += (kimlik ? ' · ' : '') + kayit.hastaAdi;
@@ -2193,6 +2289,7 @@ function kayitOgesiHtml(kayit) {
         (yapanVeYardimci(kayit).yardimci ? ' · Yardımcı: ' + esc(yapanVeYardimci(kayit).yardimci) : '') +
         ' · Sistem Girişi: ' + esc(kayit.olusturanAd || kayit.olusturan || '—') + '</div>' +
       (kayit.aktifMi ? kateterCetveli(kayit) : '') +
+      vasPlaniSatiri(kayit) +
     '</div>' +
     '<div class="oge-sag">' + sag + '</div>' +
   '</div>';
@@ -2713,7 +2810,8 @@ function kayitFormunuHazirla(kayit) {
   gidecegiSecenekleriniKur(kayit ? (kayit.servis || '') : '');
 
   if (!kayit) {
-    el('f_uygulamaZamani').value = simdiYerel();
+    // İşlem saati sistem saatinden bağımsız; her kayıtta elle girilir.
+    el('f_uygulamaZamani').value = '';
     el('f_uygulayan').value = '';
   }
   // Kaydı giren: yeni kayıtta oturumdaki kişi, düzenlemede ilk giren; değiştirilemez.
@@ -3083,6 +3181,10 @@ function detayCiz(kayit, takipler, digerIslemler) {
     if (kayit.takipUyarisi) uyarilar.push('Son 24 saatte VAS takibi girilmemiş.');
     html += '<div class="uyari-kutu" style="margin:0 0 14px">' + uyarilar.map(esc).join('<br>') + '</div>';
   }
+  if (kayit.vasPlani) {
+    html += '<div class="vas-plan-kutu"><div class="vas-plan-baslik">Blok VAS takibi (24 saat)</div>' +
+      vasSeridi(kayit) + vasPlaniSatiri(kayit) + '</div>';
+  }
 
   html += '<div class="bilgi-izgara">' +
     bilgiOge('İşlem', kayit.islemAdi) +
@@ -3092,7 +3194,7 @@ function detayCiz(kayit, takipler, digerIslemler) {
     bilgiOge('Seviye', kayit.seviye) +
     bilgiOge('Kılavuzluk', kayit.kilavuz) +
     bilgiOge('Kateter derinliği', kayit.kateterDerinlik) +
-    bilgiOge('Uygulama', zamanBicimle(kayit.uygulamaZamani)) +
+    bilgiOge('İşlem saati', zamanBicimle(kayit.uygulamaZamani)) +
     bilgiOge('Yapan', yapanVeYardimci(kayit).yapan) +
     (yapanVeYardimci(kayit).yardimci ? bilgiOge('Yardımcı', yapanVeYardimci(kayit).yardimci) : '') +
     bilgiOge('Sistem Girişi', (kayit.olusturanAd || kayit.olusturan || '—') +
