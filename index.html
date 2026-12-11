@@ -1094,6 +1094,8 @@ legend + * { clear: both; }
 .bv-gun { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 10px 2px 2px; font-weight: 700; font-size: .92rem; }
 .bv-gun:first-child { margin-top: 0; }
 .bv-gun small { font-weight: 500; font-size: .78rem; color: var(--soluk); }
+.bv-bina { margin: 4px 2px 0; font-size: .8rem; font-weight: 700; color: var(--ana); }
+.bv-bina small { font-weight: 600; color: var(--soluk); margin-left: 4px; }
 </style>
 </head>
 <body>
@@ -2064,17 +2066,32 @@ function blokVasTakibiCiz(liste) {
     }
     return tarih.split('-').reverse().join('.');
   };
-  var oncekiGun = null;
+  // Gün gün, her günün içinde bina bina: Ana bina, Kadın doğum (KHD), KVC, sonra diğer.
+  var binaSirasi = binalar().map(function (b) { return b.ad; }).concat(['Diğer']);
+  var binaKisa = { 'Ana bina': 'Ana bina', 'Kadın doğum binası': 'KHD binası', 'KVC binası': 'KVC binası', 'Diğer': 'Diğer' };
+  var binaNo = function (k) { var i = binaSirasi.indexOf(k.bina || 'Diğer'); return i === -1 ? binaSirasi.length : i; };
+  var oncekiGun = null, oncekiBina = null;
   el('blokVasListesi').innerHTML = liste.slice().sort(function (a, b) {
+    var ga = String(a.uygulamaZamani).slice(0, 10), gb = String(b.uygulamaZamani).slice(0, 10);
+    if (ga !== gb) return gb.localeCompare(ga);
+    if (binaNo(a) !== binaNo(b)) return binaNo(a) - binaNo(b);
     return String(b.uygulamaZamani).localeCompare(String(a.uygulamaZamani));
   }).map(function (k) {
     var gun = String(k.uygulamaZamani).slice(0, 10);
+    var bina = k.bina || 'Diğer';
     var baslik = '';
     if (gun !== oncekiGun) {
-      oncekiGun = gun;
+      oncekiGun = gun; oncekiBina = null;
       var sayi = liste.filter(function (x) { return String(x.uygulamaZamani).slice(0, 10) === gun; }).length;
-      baslik = '<div class="bv-gun"><span>' + esc(gunAdi(gun)) + '</span><small>' +
+      baslik += '<div class="bv-gun"><span>' + esc(gunAdi(gun)) + '</span><small>' +
         esc(gun.slice(8, 10) + '.' + gun.slice(5, 7)) + ' · ' + sayi + ' hasta</small></div>';
+    }
+    if (bina !== oncekiBina) {
+      oncekiBina = bina;
+      var binaSayi = liste.filter(function (x) {
+        return String(x.uygulamaZamani).slice(0, 10) === gun && (x.bina || 'Diğer') === bina;
+      }).length;
+      baslik += '<div class="bv-bina">' + esc(binaKisa[bina] || bina) + ' <small>' + binaSayi + '</small></div>';
     }
     return baslik + vasSatiriHtml(k);
   }).join('');
@@ -3227,7 +3244,7 @@ function detayCiz(kayit, takipler, digerIslemler) {
   }
   if (kayit.vasPlani) {
     html += '<div class="vas-plan-kutu"><div class="vas-plan-baslik">VAS takibi (' +
-      (kayit.vasPlani.sonSaat >= 72 ? '3 gün' : '24 saat') + ')</div>' +
+      (kayit.vasPlani.sonSaat >= 72 ? '3 gün' : kayit.vasPlani.sonSaat >= 48 ? '2 gün' : '24 saat') + ')</div>' +
       vasSeridi(kayit) + vasPlaniSatiri(kayit, true) + '</div>';
   }
   if (kayit.vasAcik === false) {
