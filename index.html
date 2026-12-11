@@ -1905,23 +1905,34 @@ function binaYarisiCiz(liste) {
 }
 
 /** Gideceği yer: ilk seçenek "Geldiği servis (X)", sonra palyatif servis ve yoğun bakımlar. */
+var GELDIGI_SECIM = '__geldigi__';
+var GIDECEGI_EKLER = ['YB-1', 'YB-2', 'YB-3', 'PACU'];
+
+/**
+ * Gideceği yer: "Geldiği servis", YB-1, YB-2, YB-3, PACU. "Geldiği servis" seçilirse
+ * kayda geldiği servisin adı yazılır (ör. Genel Cerrahi'den geldiyse Genel Cerrahi'ye çıktı).
+ * korunacak: kayıttaki gideceği yer (servis adı) ya da seçimdeki değer.
+ */
 function gidecegiSecenekleriniKur(korunacak) {
   var secim = el('f_servis');
-  var onceki = korunacak !== undefined ? korunacak : secim.value;
-  var oncekiGeldigi = secim.dataset.geldigi || '';
   var geldigi = el('f_geldigiServis').value;
-  if (onceki && onceki === oncekiGeldigi) onceki = geldigi;  // "geldiği servis" seçiliyse yeni geldiğiyle devam et
-  var ekler = (durum.listeler && durum.listeler.gidecegiEkler) || ['Palyatif servis', 'YB-1', 'YB-2', 'YB-3', 'PACU'];
-  var html = '<option value="">— Seçiniz —</option>';
-  if (geldigi) html += '<option value="' + esc(geldigi) + '">Geldiği servis (' + esc(geldigi) + ')</option>';
-  ekler.forEach(function (s) { if (s !== geldigi) html += '<option value="' + esc(s) + '">' + esc(s) + '</option>'; });
+  var onceki = korunacak !== undefined ? korunacak : secim.value;
+  if (onceki && onceki !== GELDIGI_SECIM && onceki === geldigi) onceki = GELDIGI_SECIM;
+  var html = '<option value="">— Seçiniz —</option>' +
+    '<option value="' + GELDIGI_SECIM + '">Geldiği servis' + (geldigi ? ' (' + esc(geldigi) + ')' : '') + '</option>' +
+    GIDECEGI_EKLER.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
   // Eski kayıtta listede olmayan bir yer yazılıysa kaybolmasın.
-  if (onceki && onceki !== geldigi && ekler.indexOf(onceki) === -1) {
+  if (onceki && onceki !== GELDIGI_SECIM && GIDECEGI_EKLER.indexOf(onceki) === -1) {
     html += '<option value="' + esc(onceki) + '">' + esc(onceki) + '</option>';
   }
   secim.innerHTML = html;
-  secim.dataset.geldigi = geldigi;
   secim.value = onceki || '';
+}
+
+/** Kaydedilecek gideceği yer: "Geldiği servis" seçildiyse geldiği servisin adı. */
+function gidecegiYerOku() {
+  var deger = el('f_servis').value;
+  return deger === GELDIGI_SECIM ? el('f_geldigiServis').value : deger;
 }
 
 var TUR_KISA = { 'Epidural kateter': 'Epidural', 'Perinöral kateter': 'Perinöral', 'IV PCA': 'IV PCA',
@@ -2655,7 +2666,7 @@ function kayitGonder(olay) {
     hastaAdi: el('f_hastaAdi').value,
     yas: el('f_yas').value,
     cinsiyet: el('f_cinsiyet').value,
-    servis: el('f_servis').value,
+    servis: gidecegiYerOku(),
     geldigiServis: el('f_geldigiServis').value,
     oda: el('f_oda').value,
     tani: el('f_tani').value,
