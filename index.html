@@ -1091,6 +1091,9 @@ legend + * { clear: both; }
 .vs-nokta.iptal i { background: transparent; border: 1px dashed var(--cizgi); }
 .vas-bitti-not { margin: 0 0 14px; padding: 10px 12px; font-size: .86rem; color: var(--soluk); background: var(--kart-alt); border: 1px dashed var(--cizgi); border-radius: 8px; }
 .gecmis-oge.kapali .oge { opacity: .75; }
+.bv-gun { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 10px 2px 2px; font-weight: 700; font-size: .92rem; }
+.bv-gun:first-child { margin-top: 0; }
+.bv-gun small { font-weight: 500; font-size: .78rem; color: var(--soluk); }
 </style>
 </head>
 <body>
@@ -2054,7 +2057,28 @@ function takiliKutulariCiz(liste) {
 function blokVasTakibiCiz(liste) {
   el('blokVasBolum').classList.toggle('gizli', !liste.length);
   el('blokVasSayaci').textContent = liste.length + ' hasta';
-  el('blokVasListesi').innerHTML = liste.map(function (k) {
+  var bugun = gunEkle(0);
+  var gunAdi = function (tarih) {
+    for (var g = 0; g <= 7; g++) {
+      if (gunEkle(-g) === tarih) return g === 0 ? 'Bugün' : (g === 1 ? 'Dün' : g + ' gün önce');
+    }
+    return tarih.split('-').reverse().join('.');
+  };
+  var oncekiGun = null;
+  el('blokVasListesi').innerHTML = liste.slice().sort(function (a, b) {
+    return String(b.uygulamaZamani).localeCompare(String(a.uygulamaZamani));
+  }).map(function (k) {
+    var gun = String(k.uygulamaZamani).slice(0, 10);
+    var baslik = '';
+    if (gun !== oncekiGun) {
+      oncekiGun = gun;
+      var sayi = liste.filter(function (x) { return String(x.uygulamaZamani).slice(0, 10) === gun; }).length;
+      baslik = '<div class="bv-gun"><span>' + esc(gunAdi(gun)) + '</span><small>' +
+        esc(gun.slice(8, 10) + '.' + gun.slice(5, 7)) + ' · ' + sayi + ' hasta</small></div>';
+    }
+    return baslik + vasSatiriHtml(k);
+  }).join('');
+  function vasSatiriHtml(k) {
     var kacan = k.vasPlani.kacirilan.length;
     var simdi = k.vasPlani.siradaki && k.vasPlani.siradaki.durum === 'simdi';
     return '<div class="bv-satir' + (kacan ? ' kacan' : simdi ? ' simdi' : '') + '">' +
@@ -2066,7 +2090,7 @@ function blokVasTakibiCiz(liste) {
       '</button>' +
       '<button type="button" class="dugme birincil minik" data-vas="' + esc(k.id) + '">+ VAS</button>' +
     '</div>';
-  }).join('');
+  }
   el('blokVasListesi').querySelectorAll('.bv-bilgi').forEach(function (d) {
     d.addEventListener('click', function () { detayAc(d.dataset.id); });
   });
@@ -2088,13 +2112,13 @@ function uzunSureUyarisiniGoster(liste) {
   durum.uzunSureGosterildi = true;
   if (!uzunlar.length || !el('katman').classList.contains('gizli')) return;
 
-  var html = '<p class="uyari-giris">Aşağıdakiler 3 günden uzun süredir takılı. Çekilecekse kayda gidin. ' +
+  var html = '<p class="uyari-giris">Aşağıdakiler beklenen süreyi geçti (kateterlerde 3 gün, IV PCA\'da 2 gün). Çekilecekse kayda gidin. ' +
     'Takılı kalması planlıysa <b>Farkındayız</b> deyin; o kayıt için bu uyarı bir daha çıkmaz.</p>' +
     '<div class="uzun-liste">' + uzunlar.map(function (k) {
       var tur = turKisa(k) + (k.pcaMi && k.islemTipi !== 'IV PCA' ? ' + PCA' : '') + (k.pcaCihaz ? ' ' + k.pcaCihaz : '');
       return '<div class="uzun-satir" data-id="' + esc(k.id) + '">' +
         '<div class="uzun-bilgi"><div class="uzun-baslik">' + esc(tur) + ' · ' + esc(k.islemAdi) + '</div>' +
-        '<div class="uzun-alt">' + esc([k.servis, sureBicimle(k.sureSaat) + ' takılı',
+        '<div class="uzun-alt">' + esc([k.servis, sureBicimle(k.sureSaat) + ' takılı (sınır ' + Math.round((k.uzunSureSiniri || 72) / 24) + ' gün)',
           k.protokolNo ? 'No ' + k.protokolNo : '', k.hastaAdi].filter(Boolean).join(' · ')) + '</div></div>' +
         '<div class="uzun-dugmeler"><button type="button" class="dugme sade minik" data-eylem="git">Kayda git</button>' +
         '<button type="button" class="dugme birincil minik" data-eylem="onayla">Farkındayız, takılı kalsın</button></div>' +
@@ -2102,7 +2126,7 @@ function uzunSureUyarisiniGoster(liste) {
     }).join('') + '</div>' +
     '<div class="form-alt"><button type="button" class="dugme sade" id="uzunKapat">Şimdilik kapat</button></div>';
 
-  katmaniAc(uzunlar.length + ' kateter / PCA 3 günü geçti', html);
+  katmaniAc(uzunlar.length + ' kateter / PCA süresini geçti', html);
   el('uzunKapat').addEventListener('click', katmaniKapat);
   el('katmanIcerik').querySelectorAll('.uzun-satir').forEach(function (satir) {
     var id = satir.dataset.id;
