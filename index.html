@@ -2129,7 +2129,7 @@ function uzunSureUyarisiniGoster(liste) {
   durum.uzunSureGosterildi = true;
   if (!uzunlar.length || !el('katman').classList.contains('gizli')) return;
 
-  var html = '<p class="uyari-giris">Aşağıdakiler beklenen süreyi geçti (kateterlerde 3 gün, IV PCA\'da 2 gün). Çekilecekse kayda gidin. ' +
+  var html = '<p class="uyari-giris">Aşağıdakiler beklenen süreyi geçti (epidural ve PCA\'da 2 gün, perinöral kateterde 3 gün). Çekilecekse kayda gidin. ' +
     'Takılı kalması planlıysa <b>Farkındayız</b> deyin; o kayıt için bu uyarı bir daha çıkmaz.</p>' +
     '<div class="uzun-liste">' + uzunlar.map(function (k) {
       var tur = turKisa(k) + (k.pcaMi && k.islemTipi !== 'IV PCA' ? ' + PCA' : '') + (k.pcaCihaz ? ' ' + k.pcaCihaz : '');
