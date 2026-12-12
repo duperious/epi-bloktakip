@@ -1096,6 +1096,7 @@ legend + * { clear: both; }
 .bv-gun small { font-weight: 500; font-size: .78rem; color: var(--soluk); }
 .bv-bina { margin: 4px 2px 0; font-size: .8rem; font-weight: 700; color: var(--ana); }
 .bv-bina small { font-weight: 600; color: var(--soluk); margin-left: 4px; }
+.tg-kod { font: 600 28px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 1px; text-align: center; padding: 14px; margin: 10px 0; border: 1px dashed var(--cizgi, #c9cfd6); border-radius: 10px; user-select: all; }
 </style>
 </head>
 <body>
@@ -1142,6 +1143,7 @@ legend + * { clear: both; }
         <button class="dugme sade minik" id="kullaniciDugmesi"><span id="kullaniciAdiEtiket">—</span> ▾</button>
         <div class="acilir gizli" id="kullaniciAcilir">
           <button class="acilir-oge" data-eylem="sifreDegistir">Şifre değiştir</button>
+          <button class="acilir-oge" data-eylem="telegram">Telegram'ı bağla</button>
           <button class="acilir-oge" data-eylem="ayarlar">Ayarlar</button>
           <button class="acilir-oge" data-eylem="cikis">Çıkış yap</button>
         </div>
@@ -1762,6 +1764,7 @@ function olaylariBagla() {
     var eylem = olay.target.dataset.eylem;
     if (eylem === 'cikis') cikisYap();
     if (eylem === 'sifreDegistir') sifreDegistirKatmani();
+    if (eylem === 'telegram') telegramBaglaKatmani();
     if (eylem === 'ayarlar') gorunumDegistir(durum.kullanici.rol === 'admin' ? 'ayar' : 'panel');
   });
 
@@ -3934,6 +3937,24 @@ function loglariYukle() {
         '<div class="oge-satir">' + esc(zamanBicimle(k.zaman)) + ' · ' + esc(k.kullanici) +
         (k.detay ? ' · ' + esc(k.detay) : '') + '</div></div></div>';
     }).join('');
+  }).catch(hataGoster);
+}
+
+/* ------------------------- Telegram bağlama ------------------------- */
+
+function telegramBaglaKatmani() {
+  cagir('telegramKodu').then(function (v) {
+    katmaniAc('Telegram\'ı bağla',
+      (v.bagli ? '<div class="bilgi-kutu">Telegram hesabın zaten bağlı. Yeni kodla başka bir Telegram hesabına geçebilirsin.</div>' : '') +
+      '<p>Telegram\'da <b>Blok Grubu</b>na ya da <b>@' + esc(v.bot) + '</b>\'a özelden şunu yaz:</p>' +
+      '<div class="tg-kod">/bagla ' + esc(v.kod) + '</div>' +
+      '<p class="ipucu">Kod 15 dakika geçerli. Bağlandıktan sonra gruptaki VAS düğmelerine bastığında ya da ' +
+      'hatırlatmayı alıntılayıp sayı yazdığında VAS senin adınla kaydedilir.</p>' +
+      '<div class="form-alt"><button type="button" class="dugme" id="tgKopyala">Kopyala</button></div>');
+    el('tgKopyala').addEventListener('click', function () {
+      var metin = '/bagla ' + v.kod;
+      if (navigator.clipboard) navigator.clipboard.writeText(metin).then(function () { bildir('Kopyalandı.', 'basari'); });
+    });
   }).catch(hataGoster);
 }
 
