@@ -1187,7 +1187,7 @@ legend + * { clear: both; }
         <div class="bolum-baslik">
           <h2>VAS takibi</h2>
           <span class="rozet" id="blokVasSayaci">0</span>
-          <button type="button" class="dugme sade minik tg-gonder" id="tgGonderDugmesi" title="VAS'ı eksik hastaları Telegram grubuna gönder">Telegram'a gönder</button>
+          <button type="button" class="dugme sade minik tg-gonder gizli" id="tgGonderDugmesi" title="VAS'ı eksik hastaları Telegram grubuna gönder">Telegram'a gönder</button>
         </div>
         <div id="blokVasListesi" class="bv-liste"></div>
       </div>
@@ -1525,7 +1525,7 @@ var durum = {
 var TOKEN_ANAHTARI = 'epiblok_token';
 
 /* Bu sayfanin derleme kimligi; surum.json'daki ile farkliysa telefon eski kopyada kalmis demektir. */
-var DERLEME = 'fd8f61149c';
+var DERLEME = 'ca1db2894b';
 
 /** Yeni surum yayinlandiysa sayfayi onbellegi atlayarak yeniden yukler (telefonda Cmd+Shift+R yerine). */
 function surumDenetle(acilista) {
@@ -1766,6 +1766,8 @@ function uygulamayiBaslat(veri) {
   document.querySelectorAll('.yonetici').forEach(function (e) {
     e.classList.toggle('gizli', durum.kullanici.rol !== 'admin');
   });
+  // Telegram'a elle bildirim gonderme yalnizca bu kullanicida (sunucu da denetler).
+  el('tgGonderDugmesi').classList.toggle('gizli', String(durum.kullanici.kullaniciAdi || '').toLowerCase() !== 'dr.oguz');
 
   formListeleriniDoldur();
   gorunumDegistir('panel');
