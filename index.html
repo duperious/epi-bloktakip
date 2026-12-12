@@ -1097,6 +1097,15 @@ legend + * { clear: both; }
 .bv-bina { margin: 4px 2px 0; font-size: .8rem; font-weight: 700; color: var(--ana); }
 .bv-bina small { font-weight: 600; color: var(--soluk); margin-left: 4px; }
 .tg-kod { font: 600 28px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 1px; text-align: center; padding: 14px; margin: 10px 0; border: 1px dashed var(--cizgi, #c9cfd6); border-radius: 10px; user-select: all; }
+.vas-sec { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
+.vas-sec-d { min-height: 40px; padding: 0; border: 1px solid var(--cizgi-guclu); border-radius: var(--yuvarlak-kucuk);
+  background: var(--kart); color: var(--metin); font: 600 16px/1 var(--rakam); cursor: pointer; touch-action: manipulation; }
+.vas-sec-d:focus-visible { outline: 2px solid var(--ana); outline-offset: 1px; }
+.vas-sec-d.secili { color: #fff; border-color: transparent; background: var(--iyi); }
+.vas-sec-d.secili[data-v="4"], .vas-sec-d.secili[data-v="5"], .vas-sec-d.secili[data-v="6"] { background: var(--uyari); }
+.vas-sec-d.secili[data-v="7"], .vas-sec-d.secili[data-v="8"], .vas-sec-d.secili[data-v="9"], .vas-sec-d.secili[data-v="10"] { background: var(--tehlike); }
+@media (max-width: 420px) { .vas-sec { gap: 3px; } .vas-sec-d { min-height: 38px; font-size: 14px; } }
+.bolum-baslik .tg-gonder { margin-left: auto; }
 </style>
 </head>
 <body>
@@ -1178,6 +1187,7 @@ legend + * { clear: both; }
         <div class="bolum-baslik">
           <h2>VAS takibi</h2>
           <span class="rozet" id="blokVasSayaci">0</span>
+          <button type="button" class="dugme sade minik tg-gonder" id="tgGonderDugmesi" title="VAS'ı eksik hastaları Telegram grubuna gönder">Telegram'a gönder</button>
         </div>
         <div id="blokVasListesi" class="bv-liste"></div>
       </div>
@@ -1514,6 +1524,22 @@ var durum = {
 
 var TOKEN_ANAHTARI = 'epiblok_token';
 
+/* Bu sayfanin derleme kimligi; surum.json'daki ile farkliysa telefon eski kopyada kalmis demektir. */
+var DERLEME = 'fd8f61149c';
+
+/** Yeni surum yayinlandiysa sayfayi onbellegi atlayarak yeniden yukler (telefonda Cmd+Shift+R yerine). */
+function surumDenetle(acilista) {
+  if (!window.fetch) return;
+  fetch('surum.json?t=' + Date.now(), { cache: 'no-store' }).then(function (c) { return c.ok ? c.json() : null; }).then(function (v) {
+    if (!v || !v.derleme || v.derleme === DERLEME) return;
+    var hedef = location.pathname + '?v=' + encodeURIComponent(v.derleme) + location.hash;
+    var zatenDenendi = new RegExp('[?&]v=' + v.derleme + '(&|$)').test(location.search);
+    var formAcik = el('katman') && !el('katman').classList.contains('gizli');
+    if (!zatenDenendi && (acilista || !formAcik)) { location.replace(hedef); return; }
+    bildir('Yeni sürüm hazır. Sayfayı kapatıp yeniden açın.', 'uyari');
+  }).catch(function () {});
+}
+
 /* Apps Script web uygulamasi adresi. Gizli degildir; koruma Apps Script tarafindaki kullanici girisidir. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbyXCsVgp0S6EgonXSfCLLKRwiKiCPMrOfpHKcLMkTSKnmMsjMBKHO0KVMRqqzBAzsQ/exec';
 
@@ -1677,6 +1703,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!el('klinikBasligi').textContent) el('klinikBasligi').textContent = bilgi.klinikAdi || '';
     el('surumEtiket').textContent = bilgi.surum || '—';
   }).catch(function () { /* giris yine de denenebilir */ });
+  surumDenetle(true);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) surumDenetle(false); });
   var kayitliToken = null;
   try { kayitliToken = window.localStorage.getItem(TOKEN_ANAHTARI); } catch (e) { /* özel mod */ }
 
@@ -1769,6 +1797,11 @@ function olaylariBagla() {
   });
 
   el('kayitFormu').addEventListener('submit', kayitGonder);
+  el('tgGonderDugmesi').addEventListener('click', function () {
+    cagir('telegramEksikGonder', {}).then(function (v) {
+      bildir(v.sayi ? v.sayi + ' hastanın VAS bildirimi Telegram grubuna gönderildi.' : 'VAS\'ı eksik hasta yok; gruba bilgi verildi.', 'basari');
+    }).catch(hataGoster);
+  });
   el('hizliFiltre').addEventListener('click', function (olay) {
     var dugme = olay.target.closest('.hizli-cip');
     if (!dugme) return;
@@ -3471,10 +3504,8 @@ function takipFormuAc(kayit, takip) {
     (kayit.vasPlani ? '<div class="alan"><label for="t_planSaati">Hangi VAS? *</label><select id="t_planSaati" required></select></div>' : '') +
     '<div class="alan"><label for="t_olcumZamani">Ölçüm zamanı</label>' +
       '<input id="t_olcumZamani" type="datetime-local" value="' + esc(simdiYerel()) + '" max="' + esc(simdiYerel()) + '"></div>' +
-    '<div class="alan"><label for="t_vasIstirahat">VAS — istirahat (0-10)</label>' +
-      '<input id="t_vasIstirahat" type="number" min="0" max="10" step="1" inputmode="numeric"></div>' +
-    '<div class="alan"><label for="t_vasHareket">VAS — hareketle (0-10)</label>' +
-      '<input id="t_vasHareket" type="number" min="0" max="10" step="1" inputmode="numeric"></div>' +
+    '<div class="alan genis"><label>VAS — istirahat</label>' + vasSeciciHtml('t_vasIstirahat') + '</div>' +
+    '<div class="alan genis"><label>VAS — hareketle</label>' + vasSeciciHtml('t_vasHareket') + '</div>' +
     '<div class="alan"><label for="t_bromage">Motor blok (Bromage)</label><select id="t_bromage"></select></div>' +
     '<div class="alan"><label for="t_duyusalSeviye">Duyusal seviye</label>' +
       '<input id="t_duyusalSeviye" placeholder="örn. T6"></div>' +
@@ -3495,6 +3526,7 @@ function takipFormuAc(kayit, takip) {
   secenekleriDoldur('t_bromage', durum.listeler.bromage, '—');
   secenekleriDoldur('t_kateterYeri', durum.listeler.kateterYeri, '—');
   yanEtkiSecimleriniKur();
+  vasSecicileriKur();
   if (kayit.vasPlani) vasSaatSeciminiKur(kayit, takip);
   if (duzenleme) takipFormunuDoldur(takip);
 
@@ -3520,7 +3552,38 @@ function takipFormuAc(kayit, takip) {
       if (durum.gorunum === 'panel') panelYukle();
     }).catch(hataGoster);
   });
-  setTimeout(function () { el('t_vasIstirahat').focus(); }, 100);
+}
+
+/** 0-10 VAS seçici: dokunarak seçilir, seçili olana tekrar dokununca temizlenir. */
+function vasSeciciHtml(id) {
+  var dugmeler = '';
+  for (var n = 0; n <= 10; n++) {
+    dugmeler += '<button type="button" class="vas-sec-d" data-v="' + n + '" aria-pressed="false">' + n + '</button>';
+  }
+  return '<input type="hidden" id="' + id + '"><div class="vas-sec" role="group" data-hedef="' + id + '">' + dugmeler + '</div>';
+}
+
+function vasSeciciAyarla(id, deger) {
+  var v = (deger === '' || deger === null || deger === undefined) ? '' : String(Number(deger));
+  el(id).value = v;
+  var grup = document.querySelector('.vas-sec[data-hedef="' + id + '"]');
+  if (!grup) return;
+  grup.querySelectorAll('.vas-sec-d').forEach(function (d) {
+    var secili = d.dataset.v === v;
+    d.classList.toggle('secili', secili);
+    d.setAttribute('aria-pressed', secili ? 'true' : 'false');
+  });
+}
+
+function vasSecicileriKur() {
+  document.querySelectorAll('.vas-sec').forEach(function (grup) {
+    grup.addEventListener('click', function (olay) {
+      var d = olay.target.closest('.vas-sec-d');
+      if (!d) return;
+      var id = grup.dataset.hedef;
+      vasSeciciAyarla(id, el(id).value === d.dataset.v ? '' : d.dataset.v);
+    });
+  });
 }
 
 /** Düzenlenecek ölçümün değerlerini forma yerleştirir. */
@@ -3551,8 +3614,8 @@ function vasSaatSeciminiKur(kayit, takip) {
 
 function takipFormunuDoldur(takip) {
   el('t_olcumZamani').value = zamanNormal(takip.olcumZamani);
-  el('t_vasIstirahat').value = takip.vasIstirahat || '';
-  el('t_vasHareket').value = takip.vasHareket || '';
+  vasSeciciAyarla('t_vasIstirahat', takip.vasIstirahat);
+  vasSeciciAyarla('t_vasHareket', takip.vasHareket);
   el('t_duyusalSeviye').value = takip.duyusalSeviye || '';
   el('t_kurtarmaAnaljezi').value = takip.kurtarmaAnaljezi || '';
   el('t_not').value = takip.not || '';
